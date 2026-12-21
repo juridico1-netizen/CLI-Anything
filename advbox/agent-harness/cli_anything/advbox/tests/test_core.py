@@ -1,0 +1,94 @@
+"""Testes sem rede: o transporte HTTP é simulado."""
+import json
+
+import pytest
+from click.testing import CliRunner
+
+from cli_anything.advbox.utils import advbox_backend as ab
+from cli_anything.advbox import advbox_cli
+
+
+class FakeResp:
+    def __init__(self, status, data):
+        self.status_code = status
+        self._d = data
+        self.content = json.dumps(data).encode()
+        self.text = self.content.decode()
+
+    def json(self):
+        return self._d
+
+
+class FakeSession:
+    def __init__(self, routes):
+        self.routes = routes
+        self.headers = {}
+        self.calls = []
+
+    def request(self, method, url, params=None, json=None, timeout=None):
+        self.calls.append((method, url, dict(params or {}), json))
+        path = url.split("/api/v1")[1]
+        h = self.routes.get((method, path))
+        if callable(h):
+            return h(params or {}, json)
+        return h or FakeResp(404, {"error": "nf"})
+
+
+def make(routes):
+    s = FakeSession(routes)
+    return ab.AdvboxBackend("tok", ab.DEFAULT_URL, session=s, retries=1), s
+
+
+def test_items_accepts_list_and_data():
+    assert ab.items([1]) == [1]
+    assert ab.items({"data": [2]}) == [2]
+    assert ab.items({"x": 1}) == []
+
+
+def test_auth_header_and_settings():
+    b, s = make({("GET", "/settings"): FakeResp(200, {"users": [{"id": 1, "name": "A"}]})})
+    assert b.settings()["users"][0]["name"] == "A"
+    assert s.headers["Authorization"] == "Bearer tok"
+
+
+def test_pagination_stops_on_short_page():
+    def h(p, _):
+        off = p["offset"]
+        return FakeResp(200, {"data": [{"id": i} for i in range(off, min(off + 100, 250))]})
+    b, s = make({("GET", "/customers"): h})
+    assert len(b.customers()) == 250
+    assert [c[2]["offset"] for c in s.calls] == [0, 100, 200]
+
+
+def test_403_message_mentions_ip():
+    b, _ = make({("GET", "/settings"): FakeResp(403, {})})
+    with pytest.raises(ab.AdvboxError, match="IP"):
+        b.settings()
+
+
+def test_pending_tasks_dedup():
+    def h(p, _):
+        if "deadline_start" in p:
+            return FakeResp(200, [{"id": 2}, {"id": 3}])
+        return FakeResp(200, [{"id": 1}, {"id": 2}])
+    b, _ = make({("GET", "/posts"): h})
+    assert sorted(t["id"] for t in ab.pending_tasks(b, "2026-01-01", "2026-12-31")) == [1, 2, 3]
+
+
+def test_move_sends_stage(monkeypatch):
+    b, s = make({("PUT", "/lawsuits/9"): FakeResp(200, {"ok": True})})
+    b.update_lawsuit(9, stages_id=4551188)
+    assert s.calls[-1][3] == {"stages_id": 4551188}
+
+
+def test_mirror_writes_js(tmp_path, monkeypatch):
+    routes = {("GET", "/settings"): FakeResp(200, {"users": []}), ("GET", "/customers"): FakeResp(200, [{"id": 1}]),
+              ("GET", "/lawsuits"): FakeResp(200, [{"id": 5}]), ("GET", "/posts"): FakeResp(200, [{"id": 7}])}
+    b, _ = make(routes)
+    monkeypatch.setitem(advbox_cli._state, "backend", b)
+    r = CliRunner().invoke(advbox_cli.cli, ["--json", "mirror", "--out", str(tmp_path)])
+    assert r.exit_code == 0, r.output
+    js = (tmp_path / "espelho.js").read_text(encoding="utf-8")
+    assert js.startswith("window.ADVBOX_ESPELHO=")
+    data = json.loads(js[len("window.ADVBOX_ESPELHO="):-1])
+    assert data["tarefas"] == [{"id": 7}] and data["processos"] == [{"id": 5}]
