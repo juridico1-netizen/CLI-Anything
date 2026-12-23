@@ -1248,11 +1248,12 @@ function openNew(kind,pre={}){
           api.db.processos.push(p);closeAll();toast('Processo gravado no ADVBOX em '+p.fase+' / '+p.etapa+'.');PF=p.fase;if(p.adv)openNew('tarefa',{proc:p.id});else go('processos')});return}
       const p=api.addProcesso({cli:f.cli.value,grupo:f.grupo.value,tipo:f.tipo.value,fase:f.fase.value,etapa:f.etapa.value,resp:f.resp.value,cnj:f.cnj.value||'—',pasta:f.pasta.value});
       closeAll();toast('Processo cadastrado em '+p.fase+' / '+p.etapa+'.');PF=p.fase;openNew('tarefa',{proc:p.id})})}
-  if(kind==='tarefa'&&pre.agendaModo){const sp=f.proc,poe=p=>{if(!p)return false;if(![...sp.options].some(o=>o.value===p.id)){const o=document.createElement('option');o.value=p.id;o.textContent=(api.db.clientes.find(c=>c.id===p.cli)||{nome:'—'}).nome+' · '+p.tipo;sp.appendChild(o)}sp.value=p.id;return true};
+  if(kind==='tarefa'&&pre.agendaModo){const sp=f.proc;if(![...sp.options].some(o=>o.value===''))sp.insertAdjacentHTML('afterbegin','<option value="">Escolha o processo</option>');
+    const poe=p=>{if(!p){sp.value='';return false}if(![...sp.options].some(o=>o.value===p.id)){const o=document.createElement('option');o.value=p.id;o.textContent=(api.db.clientes.find(c=>c.id===p.cli)||{nome:'—'}).nome+' · '+p.tipo;sp.appendChild(o)}sp.value=p.id;return true};
     const modo=q=>{$('#agQuem').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.q===q));$('#agCliF').style.display=q==='cli'?'':'none';
       if(q==='adv'){const a=minhaAgenda(f.resp.value);$('#agQuemH').textContent=a?'Vai no card de agenda de quem é o responsável.':'O responsável ainda não tem card de agenda. Crie na Agenda, em "Agenda própria".';poe(a)}
       else if(q==='esc'){const a=agendaComum();$('#agQuemH').textContent=a?'Vai na agenda comum do escritório.':'A agenda comum do escritório ainda não foi criada (Agenda, ao lado do calendário).';poe(a)}
-      else{$('#agQuemH').textContent='Vai no card de Atendimentos do cliente.';const c=$('#agCli').value;if(c)poe(cardsAtend(c)[0])}};
+      else{$('#agQuemH').textContent='Vai no card de Atendimentos do cliente.';const c=$('#agCli').value;poe(c?cardsAtend(c)[0]:null)}};
     $('#agQuem').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>modo(b.dataset.q)));$('#agCli').addEventListener('change',()=>modo('cli'));
     f.resp.addEventListener('change',()=>{if($('#agQuem .on').dataset.q==='adv')modo('adv')});modo('adv')}
   if(kind==='tarefa'){const sug=()=>{const t=TAREFAS[$('#ttSel').value];$('#tSug').innerHTML=`<b>Prazo padrão:</b> ${esc(t.prazo)} · <b>ao concluir:</b> ${esc(t.prox)}<div class="hint">Card vai para: ${esc(t.col)}</div>`;
@@ -1500,7 +1501,7 @@ const tipoAgenda=()=>TIPOS_REAIS.find(t=>/^interno$/i.test(t.grupo.trim())&&/age
 const ESCRITORIO_ADV=18580082; /* cadastro do escritório no ADVBOX onde ficam as agendas próprias */
 const clienteEscritorio=()=>api.db.clientes.find(c=>c.adv===ESCRITORIO_ADV)||api.db.clientes.find(c=>/panini.*kerschner/i.test(c.nome));
 async function criarAgenda(k){const comum=k==='__comum';if(comum)k=ME;const U=USERS[k],c=clienteEscritorio(),col=colunaAgenda(),st=col&&ETAPA_ID[col],etapa=col?col.split('|')[1]:'Agendas dos colaboradores';
-  const tp=tipoAgenda();if(api.real&&!tp)throw new Error('Não achei tipo de ação do grupo Interno no ADVBOX.');
+  const tp=tipoAgenda();
   if(!api.real){const p=api.addProcesso({cli:(c||api.db.clientes[0]).id,grupo:'F',tipo:'Agenda',fase:'Administrativo',etapa:'Agendas dos colaboradores',resp:k,cnj:'—',pasta:comum?PASTA_COMUM:pastaAgenda(k)});return p}
   if(!U.advId)throw new Error('Esta pessoa não tem cadastro no ADVBOX.');if(!c||!c.adv)throw new Error('Não achei o cliente "Panini e Kerschner" no ADVBOX.');if(!st)throw new Error('Falta criar no ADVBOX a coluna das agendas (fase Administrativo, com "Agenda" no nome). Ela aparece aqui depois do espelho das 19h.');if(!tp)throw new Error('Falta criar no ADVBOX o tipo de ação "Agenda" (grupo Interno). Ele aparece aqui depois do espelho das 19h.');
   const r=await api.grava('POST','/processos',{users_id:U.advId,customers_id:[c.adv],stages_id:st,type_lawsuits_id:tp.id,folder:comum?PASTA_COMUM:pastaAgenda(k),notes:comum?'Agenda comum do escritório (Sistema PK)':'Agenda própria de '+U.nome+' (Sistema PK)'});
