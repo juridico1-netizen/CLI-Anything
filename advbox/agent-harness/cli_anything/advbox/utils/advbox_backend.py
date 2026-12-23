@@ -92,7 +92,7 @@ class AdvboxBackend:
                 time.sleep(min(int(espera) + 1, 90) if espera.isdigit() else 3 * (n + 1))
                 continue
             if r.status_code in (401, 403):
-                raise AdvboxError(f"ADVBOX recusou ({r.status_code}): token inválido ou IP deste computador não liberado.")
+                raise AdvboxError(f"ADVBOX recusou {method} {path} ({r.status_code}): token inválido, IP deste computador não liberado ou rota sem permissão para o token.")
             if r.status_code >= 400:
                 aviso = "" if leitura or r.status_code < 500 else " Confira no ADVBOX se gravou antes de tentar de novo."
                 raise AdvboxError(f"{method} {path} -> HTTP {r.status_code}: {r.text[:300]}{aviso}")
@@ -159,7 +159,8 @@ class AdvboxBackend:
         return self.paginate("/posts", f)
 
     def task(self, tid):
-        return self.get(f"/posts/{tid}")
+        # GET /posts/{id} responde 401 mesmo com token válido (conferido em 23/12/2026).
+        raise AdvboxError("O ADVBOX não abre tarefa pelo número. Use: tasks list --lawsuit <processo>.")
 
     def create_task(self, **body):
         """POST /posts. Obrigatórios: from (id de quem lança), tasks_id (tipo), lawsuits_id,
