@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistema PK · esboço integrado ao ADVBOX</title>
+<!--
+  ESBOÇO NAVEGÁVEL (dados fictícios). Arquivo único, offline, sem CDN.
+  Visual: liquid glass, modo noite (preto e dourado) e modo dia (preto e branco), pedido do usuário em 21/12/2026.
+  Animações portadas para CSS/JS puro a partir das ideias do VengeanceUI e do animate-ui (botão líquido, vidro, aurora, entrada em cascata).
+  Espelho do ADVBOX: diário às 19h (dados da manhã = posição do dia anterior às 19h).
+  Camada de dados: objeto `api` abaixo. Hoje lê/grava em localStorage;
+  na versão real cada função chama o ADVBOX (via CLI/servidor local gerado
+  com o CLI-Anything), sem mudar as telas.
+-->
+<style>
+/* ===== Temas: noite (preto e dourado) e dia (preto e branco) · liquid glass ===== */
+:root,[data-theme=noite]{
+  color-scheme:dark;
+  --bg:#050505; --bg2:#0C0B09;
+  --glass:rgba(255,248,230,.045); --glass2:rgba(255,248,230,.03); --glassHi:rgba(255,240,200,.10);
+  --solid:#100E0B;
+  --line:rgba(233,204,146,.13); --line2:rgba(233,204,146,.26);
+  --ink:#F5F1E8; --ink2:#CFC6B2; --ink3:#A0967F;
+  --acc:#D4AF37; --acc2:#B8922A; --accT:#E9CC92; --accInk:#1A1405;
+  --active:rgba(212,175,55,.14); --rail:rgba(255,240,200,.06);
+  --ok:#7FD8A8; --err:#FF8A80; --warn:#FFB36B;
+  --blob1:rgba(212,175,55,.26); --blob2:rgba(150,105,25,.22); --blob3:rgba(255,226,160,.10);
+  --shadow:0 20px 50px -24px rgba(0,0,0,.9);
+  --spec:rgba(255,236,190,.22);
+}
+[data-theme=dia]{
+  color-scheme:light;
+  --bg:#EFEFED; --bg2:#FFFFFF;
+  --glass:rgba(255,255,255,.58); --glass2:rgba(255,255,255,.42); --glassHi:rgba(255,255,255,.85);
+  --solid:#FFFFFF;
+  --line:rgba(0,0,0,.09); --line2:rgba(0,0,0,.2);
+  --ink:#0A0A0A; --ink2:#363636; --ink3:#5C5C5C;
+  --acc:#0A0A0A; --acc2:#2A2A2A; --accT:#0A0A0A; --accInk:#FFFFFF;
+  --active:rgba(0,0,0,.075); --rail:rgba(0,0,0,.05);
+  --ok:#0F6B45; --err:#B3261E; --warn:#8F5200;
+  --blob1:rgba(0,0,0,.13); --blob2:rgba(0,0,0,.07); --blob3:rgba(255,255,255,.95);
+  --shadow:0 20px 50px -28px rgba(0,0,0,.35);
+  --spec:rgba(255,255,255,.95);
+}
+:root{
+  --sans:'Segoe UI Variable Text','Segoe UI',Inter,system-ui,-apple-system,sans-serif;
+  --disp:'Segoe UI Variable Display','Segoe UI',Inter,system-ui,sans-serif;
+  --r:20px; --ease:cubic-bezier(.22,1,.36,1); --spring:cubic-bezier(.34,1.56,.64,1);
+  /* apelidos usados no script */
+  --card2:var(--glass2); --blueT:var(--accT); --blueT2:var(--accT); --gold:var(--acc); --gold2:var(--accT);
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased;transition:background .4s,color .4s}
+button,input,select,textarea{font:inherit;color:inherit}
+select option{background:var(--solid);color:var(--ink)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:2px solid var(--accT);outline-offset:2px;border-radius:8px}
+
+/* ---------- cena de fundo (aurora) ---------- */
+#bgfx{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+#bgfx i{position:absolute;border-radius:50%;filter:blur(90px);opacity:1;transition:background .6s}
+#bgfx i:nth-child(1){width:52vw;height:52vw;left:-12vw;top:-18vw;background:var(--blob1);animation:drift1 38s ease-in-out infinite alternate}
+#bgfx i:nth-child(2){width:46vw;height:46vw;right:-14vw;top:18vh;background:var(--blob2);animation:drift2 44s ease-in-out infinite alternate}
+#bgfx i:nth-child(3){width:40vw;height:40vw;left:30vw;bottom:-22vw;background:var(--blob3);animation:drift1 50s ease-in-out infinite alternate-reverse}
+#bgfx b{position:absolute;inset:0;opacity:.05;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+@keyframes drift1{to{transform:translate(8vw,6vh) scale(1.08)}}
+@keyframes drift2{to{transform:translate(-6vw,-8vh) scale(.94)}}
+
+/* ---------- liquid glass ---------- */
+.lg,aside,.card,.day,.col,.menu,.modal,.drawer,.viewas,.toast,.loginbox{
+  position:relative;background:linear-gradient(160deg,var(--glassHi) 0%,var(--glass) 32%,var(--glass2) 100%);
+  -webkit-backdrop-filter:blur(24px) saturate(165%);backdrop-filter:blur(24px) saturate(165%);
+  border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--spec),inset 0 -18px 40px -32px var(--spec),var(--shadow)}
+.card::after,.loginbox::after,.modal::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(120% 60% at 0% 0%,var(--spec),transparent 38%);opacity:.35;z-index:-1}
+.card,.loginbox,.modal{isolation:isolate}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .lg,aside,.card,.day,.col,.menu,.modal,.drawer,.viewas,.toast,.loginbox{background:var(--solid)}}
+
+/* ---------- login ---------- */
+#login{min-height:100vh;display:grid;place-items:center;padding:24px}
+.loginbox{width:100%;max-width:400px;border-radius:26px;padding:32px 30px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:28px}
+.mono{width:40px;height:40px;border-radius:12px;border:1px solid var(--acc);color:var(--accT);display:grid;place-items:center;font:600 15px var(--disp);letter-spacing:.04em;flex:none}
+.brand b{display:block;font:600 16px var(--disp)}
+.brand span{color:var(--ink3);font-size:12.5px}
+.over{font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--accT);font-weight:600}
+h1{font:600 26px/1.2 var(--disp);margin:6px 0 22px}
+label.f{display:block;font-size:12px;color:var(--ink2);margin:0 0 6px}
+.inp{width:100%;height:42px;background:var(--glass2);border:1px solid var(--line2);border-radius:12px;padding:0 12px;outline:none;transition:border-color .2s,box-shadow .2s}
+.inp:focus{border-color:var(--acc);box-shadow:0 0 0 4px var(--active)}
+textarea.inp{height:84px;padding:10px 12px;resize:vertical}
+.field{margin-bottom:14px}
+
+/* botões: secundário em vidro, primário com preenchimento líquido */
+.btn{position:relative;overflow:hidden;isolation:isolate;height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line2);background:var(--glass2);cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;
+  transition:transform .25s var(--spring),box-shadow .25s,border-color .2s,color .3s}
+.btn:hover{transform:translateY(-1px);border-color:var(--acc)}
+.btn:active{transform:scale(.96)}
+.btn.pri{border:1.5px solid var(--acc);background:transparent;color:var(--accT);font-weight:600}
+.btn.pri::before{content:"";position:absolute;left:-10%;right:-10%;bottom:0;height:200%;z-index:-1;background:var(--acc);border-radius:45% 45% 0 0;transform:translateY(calc(100% - 3px));transition:transform .55s var(--ease)}
+.btn.pri:hover,.btn.pri.solid{color:var(--accInk)}
+.btn.pri:hover::before,.btn.pri.solid::before{transform:translateY(40%)}
+.btn.sm{height:32px;padding:0 12px;font-size:13px}
+.btn.full{width:100%;justify-content:center}
+.err{color:var(--err);font-size:13px;min-height:20px;margin:4px 0 8px}
+.demo{margin-top:24px;padding:14px;border:1px dashed var(--line2);border-radius:14px;color:var(--ink3);font-size:12.5px}
+.demo code{color:var(--ink2)}
+.demo button{background:none;border:0;color:var(--accT);cursor:pointer;padding:0;text-decoration:underline}
+
+/* alternador de tema */
+.theme{width:40px;height:40px;border-radius:50%;border:1px solid var(--line2);background:var(--glass2);cursor:pointer;display:grid;place-items:center;color:var(--accT);transition:transform .5s var(--spring)}
+.theme:hover{transform:rotate(25deg) scale(1.06)}
+.theme .sun,.theme .moon{grid-area:1/1;transition:transform .5s var(--spring),opacity .3s}
+[data-theme=noite] .theme .sun{transform:rotate(-90deg) scale(.4);opacity:0}
+[data-theme=dia] .theme .moon{transform:rotate(90deg) scale(.4);opacity:0}
+#login .theme{position:fixed;top:18px;right:18px}
+
+/* ---------- casca ---------- */
+#app{display:none;min-height:100vh}
+aside{position:fixed;top:12px;bottom:12px;left:12px;width:236px;border-radius:24px;display:flex;flex-direction:column;padding:18px 12px;z-index:10}
+aside .brand{margin:2px 8px 22px}
+nav{position:relative}
+nav .pill{position:absolute;left:0;right:0;height:40px;border-radius:12px;background:var(--active);box-shadow:inset 0 1px 0 var(--spec);transition:transform .45s var(--spring),opacity .2s;pointer-events:none}
+nav a{position:relative;height:40px;display:flex;align-items:center;gap:11px;padding:0 12px;border-radius:12px;color:var(--ink2);text-decoration:none;cursor:pointer;margin-bottom:2px;transition:color .2s}
+nav a:hover{color:var(--ink)}
+nav a.on{color:var(--accT);font-weight:600}
+nav a svg{transition:transform .35s var(--spring)}
+nav a:hover svg{transform:scale(1.15) rotate(-4deg)}
+nav .sep{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink3);margin:18px 12px 8px}
+nav .cnt{margin-left:auto;font-size:11.5px;background:var(--rail);border-radius:20px;padding:0 8px;color:var(--ink2);font-weight:600}
+nav a.on .cnt{background:var(--acc);color:var(--accInk)}
+.sync{margin:auto 4px 10px;padding:10px 12px;border-radius:14px;background:var(--rail);font-size:12px;color:var(--ink3);line-height:1.4}
+.sync b{color:var(--ink2);font-weight:600;display:flex;align-items:center;gap:7px}
+.sync .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:ping 2.4s infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 60%,transparent)}70%,100%{box-shadow:0 0 0 8px transparent}}
+.me{display:flex;align-items:center;gap:10px;padding:10px 6px 0;border-top:1px solid var(--line)}
+.av{width:32px;height:32px;border-radius:50%;background:var(--rail);border:1px solid var(--line2);display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--accT);flex:none}
+.me>div:not(.av){min-width:0;flex:1}.me b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.me span{font-size:12px;color:var(--ink3)}
+.icobtn{width:34px;height:34px;border-radius:10px;border:0;background:transparent;color:var(--ink3);cursor:pointer;display:grid;place-items:center;transition:background .2s,color .2s}
+.icobtn:hover{background:var(--rail);color:var(--ink)}
+main{margin-left:260px;padding:22px 30px 60px;max-width:1520px}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+.search{flex:1;max-width:460px;position:relative}
+.search svg{position:absolute;left:13px;top:12px;color:var(--ink3);z-index:1}
+.search input{padding-left:40px;border-radius:999px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.top .sp{flex:1}
+.newwrap{position:relative}
+.menu{position:absolute;right:0;top:48px;border-radius:16px;padding:6px;min-width:200px;z-index:30;opacity:0;transform:translateY(-6px) scale(.97);transform-origin:top right;pointer-events:none;transition:opacity .2s,transform .3s var(--spring)}
+.menu.open{opacity:1;transform:none;pointer-events:auto}
+.menu button{width:100%;text-align:left;background:none;border:0;padding:9px 10px;border-radius:10px;cursor:pointer;display:flex;gap:10px;align-items:center;color:var(--ink2)}
+.menu button:hover{background:var(--rail);color:var(--ink)}
+.viewas{display:none;align-items:center;gap:10px;color:var(--accT);padding:8px 12px;border-radius:14px;margin-bottom:18px;font-size:13px;border-color:var(--line2)}
+.viewas.on{display:flex}
+
+/* ---------- entrada animada ---------- */
+.rise{opacity:0;transform:translateY(14px) scale(.985);animation:rise .6s var(--ease) forwards;animation-delay:calc(var(--i,0) * 55ms)}
+@keyframes rise{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rise{opacity:1;transform:none}}
+
+/* ---------- blocos de página ---------- */
+.ph{display:flex;align-items:flex-end;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+.ph h2{font:600 26px/1.2 var(--disp);margin:4px 0 0;letter-spacing:-.01em}
+.ph p{margin:4px 0 0;color:var(--ink3)}
+.ph .sp{flex:1}
+.card{border-radius:var(--r);padding:18px 20px;transition:transform .35s var(--ease),border-color .3s}
+.card:hover{border-color:var(--line2)}
+.card h3{font:600 15px var(--disp);margin:0 0 12px;display:flex;align-items:center;gap:8px;position:relative;z-index:1}
+.card h3 .sp{flex:1}
+.card h3 small{font:400 12.5px var(--sans);color:var(--ink3)}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.kpi:hover{transform:translateY(-3px)}
+.kpi .lab{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink3);display:flex;align-items:center;gap:8px}
+.kpi .v{font:300 38px/1.1 var(--disp);margin:10px 0 4px;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12.5px;color:var(--ink3)}
+.kpi.red .v{color:var(--err);font-weight:400} .kpi.amb .v{color:var(--warn);font-weight:400}
+.seg{display:inline-flex;background:var(--rail);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px;flex-wrap:wrap;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.seg button{border:0;background:transparent;color:var(--ink2);padding:6px 13px;border-radius:999px;cursor:pointer;font-size:13px;transition:background .3s var(--ease),color .2s}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:var(--acc);color:var(--accInk);font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:1px 8px;border-radius:20px;border:1px solid var(--line2);color:var(--ink2);white-space:nowrap}
+.tag svg.i{width:12px;height:12px}
+.tag.red{color:var(--err);border-color:color-mix(in srgb,var(--err) 40%,transparent);background:color-mix(in srgb,var(--err) 10%,transparent)}
+.tag.amb{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 40%,transparent);background:color-mix(in srgb,var(--warn) 10%,transparent)}
+.tag.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,transparent);background:color-mix(in srgb,var(--ok) 10%,transparent)}
+.tag.blue{color:var(--accT);border-color:var(--line2);background:var(--active)}
+.muted{color:var(--ink3)}
+.empty{color:var(--ink3);padding:18px 0;text-align:center;font-size:13px}
+
+/* tarefas */
+.tl{list-style:none;margin:0;padding:0;position:relative;z-index:1}
+.tl li{display:flex;gap:12px;align-items:flex-start;padding:11px 4px;border-top:1px solid var(--line);transition:background .2s}
+.tl li:first-child{border-top:0}
+.tl li.late{background:linear-gradient(90deg,color-mix(in srgb,var(--err) 9%,transparent),transparent 60%);box-shadow:inset 2px 0 0 var(--err);padding-left:10px}
+.chk{width:20px;height:20px;border-radius:7px;border:1.5px solid var(--line2);background:transparent;cursor:pointer;flex:none;margin-top:1px;display:grid;place-items:center;color:transparent;transition:transform .3s var(--spring),background .2s,border-color .2s}
+.chk:hover{border-color:var(--acc);transform:scale(1.1)}
+.chk.done{background:var(--ok);border-color:var(--ok);color:var(--bg);animation:pop .4s var(--spring)}
+@keyframes pop{0%{transform:scale(.6)}100%{transform:scale(1)}}
+.tl .t{flex:1;min-width:0}
+.tl .t b{font-weight:600;display:block}
+.tl .t b.dn{text-decoration:line-through;color:var(--ink3)}
+.tl .meta{font-size:12.5px;color:var(--ink3);display:flex;gap:10px;flex-wrap:wrap;margin-top:2px}
+.tl .when{font-size:12.5px;text-align:right;color:var(--ink2);flex:none}
+.pfx{color:var(--accT);font-weight:600}
+[data-theme=dia] .pfx{color:var(--ink3)}
+
+/* agenda */
+.week{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.day{border-radius:18px;padding:12px;min-height:280px}
+.day.today{border-color:var(--acc);box-shadow:inset 0 1px 0 var(--spec),0 0 0 1px var(--acc),var(--shadow)}
+.day h4{margin:0 0 10px;font:600 13px var(--disp);display:flex;justify-content:space-between;color:var(--ink2)}
+.day.today h4{color:var(--accT)}
+.ev{border-left:2px solid var(--ink3);background:var(--rail);border-radius:10px;padding:7px 9px;margin-bottom:8px;font-size:12.5px;cursor:pointer;transition:transform .3s var(--spring),background .2s}
+.ev:hover{transform:translateX(3px);background:var(--active)}
+.ev b{display:block;font-weight:600;font-size:13px}
+.ev.prazo{border-left-color:var(--err)} .ev.aud{border-left-color:var(--acc)} .ev.reu{border-left-color:var(--ok)}
+.ev span{color:var(--ink3)}
+.legend{display:flex;gap:16px;font-size:12.5px;color:var(--ink3);flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+/* kanban */
+.board{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 14px}
+.col{flex:0 0 262px;border-radius:18px;padding:10px;min-height:340px}
+.col h4{margin:2px 4px 10px;font:600 12.5px var(--disp);color:var(--ink2);display:flex;justify-content:space-between;gap:8px}
+.col h4 span{color:var(--ink3);font-weight:400}
+.kc{background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:10px 11px;margin-bottom:8px;cursor:pointer;box-shadow:inset 0 1px 0 var(--spec);transition:transform .35s var(--spring),border-color .2s,box-shadow .3s}
+.kc:hover{transform:translateY(-2px) rotate(-.3deg);border-color:var(--acc);box-shadow:inset 0 1px 0 var(--spec),0 14px 30px -18px rgba(0,0,0,.6)}
+.kc b{display:block;font-weight:600;font-size:13px;line-height:1.35}
+.kc .m{font-size:12px;color:var(--ink3);margin:3px 0 7px}
+.kc .r{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.kc .r .av{width:22px;height:22px;font-size:10px;margin-left:auto}
+
+/* tabelas */
+table{width:100%;border-collapse:collapse;position:relative;z-index:1}
+th{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr{cursor:pointer;transition:background .2s}
+tbody tr:hover{background:var(--rail)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.who{display:flex;align-items:center;gap:10px}
+.who b{font-weight:600;display:block}.who span{font-size:12px;color:var(--ink3)}
+.bar{height:6px;background:var(--rail);border-radius:6px;overflow:hidden;min-width:90px}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:6px;transform-origin:left;animation:grow .9s var(--ease) both}
+.bar i.hot{background:var(--warn)}
+@keyframes grow{from{transform:scaleX(0)}}
+.sub{background:var(--glass2);border:1px solid var(--line);border-radius:16px;padding:12px 14px;position:relative;z-index:1}
+
+/* gaveta e modal */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .3s;z-index:40}
+.scrim.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:12px;right:12px;bottom:12px;width:min(520px,calc(100% - 24px));border-radius:24px;z-index:41;transform:translateX(110%);transition:transform .5s var(--ease);overflow:auto;padding:22px 24px}
+.drawer.open{transform:none}
+.modal{position:fixed;left:50%;top:50%;width:min(620px,calc(100% - 24px));max-height:calc(100% - 40px);overflow:auto;border-radius:24px;z-index:42;padding:22px 24px;opacity:0;pointer-events:none;transform:translate(-50%,-46%) scale(.96);transition:opacity .25s,transform .45s var(--spring)}
+.modal.open{opacity:1;pointer-events:auto;transform:translate(-50%,-50%)}
+.mh{display:flex;align-items:center;gap:10px;margin-bottom:16px;position:relative;z-index:1}
+.mh h3{font:600 18px var(--disp);margin:0;flex:1}
+.modal form,.drawer>*{position:relative;z-index:1}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hint{font-size:12.5px;color:var(--ink3);margin-top:6px}
+.sugg{background:var(--active);border:1px solid var(--line2);border-radius:14px;padding:12px 14px;margin:6px 0 14px;font-size:13px}
+.sugg b{color:var(--accT);font-weight:600}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.flow .tag{font-size:12px}
+.foot{display:flex;justify-content:flex-end;gap:10px;margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{cursor:pointer}
+.chips input{display:none}
+.chips span{display:inline-block;padding:4px 10px;border:1px solid var(--line2);border-radius:20px;font-size:12.5px;color:var(--ink2);transition:all .2s}
+.chips input:checked+span{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:8px 12px;font-size:13.5px;margin:0 0 18px}
+.kv dt{color:var(--ink3)}.kv dd{margin:0}
+.steps{display:flex;gap:4px;margin:6px 0 16px;flex-wrap:wrap}
+.steps span{font-size:11.5px;padding:3px 8px;border-radius:8px;background:var(--rail);color:var(--ink3)}
+.steps span.on{background:var(--acc);color:var(--accInk);font-weight:600}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(30px) scale(.95);color:var(--ink);padding:10px 18px;border-radius:999px;opacity:0;transition:opacity .25s,transform .45s var(--spring);z-index:60;font-size:13.5px;pointer-events:none;border-color:var(--line2)}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.routine li{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:13.5px}
+.routine li:first-child{border-top:0}
+.routine .h{width:56px;flex:none;color:var(--ink3);font-variant-numeric:tabular-nums}
+.routine ul{list-style:none;margin:0;padding:0;position:relative;z-index:1}
+.rep{display:flex;flex-direction:column;gap:10px}
+.rep .ico{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--active);color:var(--accT);border:1px solid var(--line2)}
+.rep p{margin:0;color:var(--ink3);font-size:13px;position:relative;z-index:1}
+.rep .act{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;position:relative;z-index:1}
+.rep.on{border-color:var(--acc)}
+
+/* celular */
+@media (max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g2,.g3{grid-template-columns:1fr}.week{grid-template-columns:1fr}.day{min-height:0}}
+@media (max-width:760px){
+  aside{position:sticky;top:8px;left:auto;bottom:auto;margin:8px;width:auto;height:auto;flex-direction:row;align-items:center;padding:6px 8px;border-radius:18px}
+  aside .brand{margin:0 6px 0 0}aside .brand div:not(.mono){display:none}
+  nav{display:flex;gap:2px;overflow-x:auto;flex:1}nav .pill{display:none}
+  nav a{padding:0 10px;margin:0}nav a.on{background:var(--active)}nav a .lbl,nav .sep,nav .cnt,.sync{display:none}
+  .me{margin:0;border:0;padding:0}.me>div,.me .av{display:none}
+  main{margin-left:0;padding:10px 14px 60px}
+  .g4{grid-template-columns:1fr 1fr}.kpi .v{font-size:28px}
+  .row2{grid-template-columns:1fr}
+  .top .btn .lbl{display:none}
+  .top .sp{display:none}.search{max-width:none}
+  .seg{border-radius:16px}.seg button{border-radius:12px}
+  .hide-m{display:none}
+  .kv{grid-template-columns:1fr}
+}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+</style>
+<script>document.documentElement.dataset.theme=localStorage.getItem("pk_tema")||"noite"</script>
+</head>
+<body>
+<div id="bgfx" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+
+<!-- ===================== LOGIN ===================== -->
+<section id="login">
+  <button class="theme" data-theme-toggle title="Alternar modo dia e noite" aria-label="Alternar modo dia e noite"><svg class="i sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+  <div class="loginbox">
+    <div class="brand"><div class="mono">PK</div><div><b>Sistema PK</b><span>Panini &amp; Kerschner · integrado ao ADVBOX</span></div></div>
+    <div class="over">Acesso</div>
+    <h1>Entre na sua rotina</h1>
+    <form id="fLogin" autocomplete="on">
+      <div class="field"><label class="f" for="lu">Usuário</label><input class="inp" id="lu" autocomplete="username" required></div>
+      <div class="field"><label class="f" for="lp">Senha</label><input class="inp" id="lp" type="password" autocomplete="current-password" required></div>
+      <div class="err" id="lerr" role="alert"></div>
+      <button class="btn pri solid full" type="submit">Entrar</button>
+    </form>
+    <div class="demo">
+      <b style="color:var(--ink2)">Esboço · dados fictícios.</b> Senha de todos: <code>pk2027</code><br>
+      Entrar como:
+      <button data-u="master">master</button> ·
+      <button data-u="controladoria">controladoria</button> ·
+      <button data-u="ana">ana</button> (advogada) ·
+      <button data-u="bruno">bruno</button> (advogado) ·
+      <button data-u="carla">carla</button> (trabalhista) ·
+      <button data-u="comercial">comercial</button>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== APP ===================== -->
+<div id="app">
+  <aside>
+    <div class="brand"><div class="mono">PK</div><div><b>Sistema PK</b><span>ADVBOX</span></div></div>
+    <nav id="nav"></nav>
+    <div class="sync" id="sync"></div>
+    <div class="me"><div class="av" id="meAv"></div><div><b id="meName"></b><span id="meRole"></span></div>
+      <button class="icobtn" id="logout" title="Sair" aria-label="Sair"><svg class="i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button></div>
+  </aside>
+  <main>
+    <div class="top">
+      <div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input class="inp" id="q" placeholder="Buscar cliente, processo ou tarefa" aria-label="Buscar"></div>
+      <div class="sp"></div>
+      <button class="theme" data-theme-toggle title="Alternar modo dia e noite" aria-label="Alternar modo dia e noite"><svg class="i sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      <div class="newwrap">
+        <button class="btn pri" id="newBtn"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Novo</span></button>
+        <div class="menu" id="newMenu">
+          <button data-new="cliente"><svg class="i" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>Cliente</button>
+          <button data-new="processo"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>Processo</button>
+          <button data-new="tarefa"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="m9 13 2 2 4-4M8 2v4M16 2v4"/></svg>Tarefa</button>
+        </div>
+      </div>
+    </div>
+    <div class="viewas" id="viewas"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+      <span id="viewasTxt"></span><span style="flex:1"></span><button class="btn sm" id="viewasOff">Voltar ao painel master</button></div>
+    <div id="view"></div>
+  </main>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="drawer" id="drawer" role="dialog" aria-modal="true"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true"></div>
+<div class="toast" id="toast"></div>
+
+<!-- espelho diário do ADVBOX (gerado às 19h por integracao/espelho_advbox.py); se não existir, o esboço usa dados de exemplo -->
+<script src="dados/espelho.js" onerror="window.ADVBOX_ESPELHO=null"></script>
+<script>
+/* =========================================================
+   1. ESTRUTURA DO WORKFLOW (regras R-11, R-12, R-13, R-28, R-31)
+   ========================================================= */
+const FASES = {
+  'Marketing':      ['Novo lead','Em contato','Reunião agendada','Proposta em elaboração','Proposta enviada','Follow-up 1','Follow-up 2','Follow-up 3','Follow-up 4','Follow-up 5','Retomada futura'],
+  'Negociação':     ['Aguardando escritório','Em revisão','Aguardando cliente','Aguardando assinatura da Dra. Liliani','Concluído na fase'],
+  'Consultoria':    ['Atendimentos','Aguardando escritório','Em revisão','Aguardando assinatura','Aguardando cliente','Aguardando terceiro','Concluído na fase'],
+  'Administrativo': ['Administrativo interno','Aguardando escritório','Em revisão','Aguardando cliente','Aguardando terceiro ou tribunal','Concluído na fase'],
+  'Judicial':       ['Aguardando escritório','Em revisão','Aguardando cliente','Aguardando pagamento','Aguardando terceiro ou tribunal','Voltou para a cobrança','Concluído na fase'],
+  'Recursal':       ['Aguardando escritório','Em revisão','Aguardando cliente','Aguardando pagamento','Aguardando terceiro ou tribunal','Concluído na fase'],
+  'Execução':       ['Aguardando escritório','Em revisão','Aguardando cliente','Aguardando pagamento','Aguardando terceiro ou tribunal','Acordo em cumprimento','Suspenso','Concluído na fase'],
+  'Arquivamento':   ['Concluído','Cancelado','Oportunidade perdida']
+};
+/* dias na mesma coluna até o alerta de estagnado (R-28 / R-31) */
+const ESTAGNADO = {
+  'Marketing':{'Novo lead':2,'Em contato':4,'Proposta em elaboração':2,'Proposta enviada':5,'Follow-up 1':5,'Follow-up 2':5,'Follow-up 3':5,'Follow-up 4':5,'Follow-up 5':5,'Retomada futura':30},
+  'Negociação':{'Aguardando escritório':2,'Em revisão':1,'Aguardando cliente':5,'Aguardando assinatura da Dra. Liliani':1},
+  'Consultoria':{'Aguardando escritório':1,'Em revisão':1,'Aguardando assinatura':1,'Aguardando cliente':15,'Aguardando terceiro':15},
+  'Judicial':{'Aguardando escritório':2,'Em revisão':5,'Aguardando cliente':5,'Aguardando pagamento':5},
+  'Recursal':{'Aguardando escritório':2,'Em revisão':1,'Aguardando cliente':5,'Aguardando pagamento':5},
+  'Execução':{'Aguardando escritório':2,'Em revisão':1}
+};
+const GRUPOS = {A:'Diferenciadas civil ou imobiliário',B:'Diferenciadas família',C:'Cobrança de cotas',D:'Trabalhista',E:'Consultivo',F:'Interno'};
+const TIPOS_ACAO = {
+  A:['Ação de obrigação de fazer','Ação indenizatória','Usucapião','Despejo','Embargos à execução','Agravo de instrumento'],
+  B:['Divórcio','Alimentos','Inventário','Agravo de instrumento'],
+  C:['Ação de cobrança de cotas','Execução de cotas condominiais','Agravo de instrumento'],
+  D:['Reclamatória trabalhista','Agravo de instrumento'],
+  E:['Atendimentos de assessoria mensal','Notificação aos moradores','Notificação extrajudicial para empresas/terceiros','Análise de contratos','Elaboração de contratos','Elaboração de parecer','Convenção e regimento','Reunião ou ligação avulsa','Outras demandas consultivas'],
+  F:['Interno – Alinhamentos','Interno – RH','Interno – TI','Interno – Controladoria']
+};
+/* Catálogo resumido de tipos de tarefa (biblioteca Fase 4 + R-29 a R-41).
+   prox = próxima tarefa sugerida ao concluir; col = coluna para onde o card vai. */
+const TAREFAS = {
+  '[Comercial] Follow-up':{prazo:'3 du (5×)',prox:'[Comercial] Verificação de retorno da proposta',col:'Follow-up seguinte'},
+  '[Comercial] Pedido de elaboração de contrato':{prazo:'1 du',prox:'[Negociação] Elaboração de contrato de honorários e procuração',col:'Aguardando escritório'},
+  '[Negociação] Elaboração de contrato de honorários e procuração':{prazo:'2 du',prox:'[Negociação] Revisão interna do contrato',col:'Em revisão'},
+  '[Negociação] Cobrança de assinatura e documentos':{prazo:'3 du (5×)',prox:'Card para Aguardando assinatura da Dra. Liliani',col:'Aguardando assinatura da Dra. Liliani'},
+  '[Processual] Elaboração de petição inicial':{prazo:'conforme caso',prox:'[Processual] Revisão interna de petição inicial',col:'Em revisão'},
+  '[Processual] Revisão interna de petição inicial':{prazo:'1 du',prox:'Protocolo pelo revisor',col:'Aguardando terceiro ou tribunal'},
+  '[Processual] Análise da defesa':{prazo:'1 du',prox:'[Processual] Elaboração de defesa',col:'Aguardando escritório'},
+  '[Processual] Elaboração de petição':{prazo:'3 du',prox:'[Processual] Protocolo de manifestação',col:'Aguardando terceiro ou tribunal'},
+  '[Processual] Audiência':{prazo:'na data · agenda',prox:'[Processual] Comunicação de decisão ao cliente',col:'Aguardando terceiro ou tribunal'},
+  '[Processual] Verificar necessidade | Opor embargos de declaração':{prazo:'1 du',prox:'[Processual] Elaboração de recurso (D-4)',col:'Aguardando escritório'},
+  '[Processual] Verificar retorno adverso':{prazo:'prazo fatal da outra parte',prox:'Análise da manifestação ou registro',col:'Aguardando terceiro ou tribunal'},
+  '[Trabalhista] Análise da defesa':{prazo:'1 du',prox:'[Trabalhista] Elaboração de defesa (D-5)',col:'Aguardando escritório'},
+  '[Trabalhista] Elaboração de defesa':{prazo:'D-5',prox:'[Trabalhista] Revisão (advogado responsável, D-3)',col:'Em revisão'},
+  '[Trabalhista] Preparação de audiência':{prazo:'5 du antes',prox:'[Trabalhista] Envio da estratégia e pedido de documentos',col:'Aguardando cliente'},
+  '[Trabalhista] Audiência':{prazo:'na data · agenda',prox:'[Trabalhista] Comunicação de decisão ao cliente',col:'Aguardando terceiro ou tribunal'},
+  '[Custas] Emissão e envio de guia':{prazo:'1 du',prox:'[Custas] Acompanhamento do pagamento da guia',col:'Aguardando pagamento'},
+  '[Custas] Acompanhamento do pagamento da guia':{prazo:'5 du',prox:'Petição de comprovação (controladoria lança)',col:'Aguardando terceiro ou tribunal'},
+  '[Cobrança de Cotas] Análise pré-jurídica':{prazo:'5 du',prox:'Atualização do débito e Elaboração de petição inicial',col:'Aguardando escritório'},
+  '[Consultivo] Registro de atendimento':{prazo:'no mesmo dia',prox:'Novo processo vinculado, se gerar serviço',col:'Atendimentos'},
+  '[Consultivo] Reunião ou ligação com o cliente':{prazo:'na data · agenda',prox:'[Consultivo] Registro de atendimento',col:'Atendimentos'},
+  '[Consultivo] Elaboração de parecer':{prazo:'5 du / 30 du',prox:'Revisão do consultivo',col:'Em revisão'},
+  '[Consultivo] Envio de notificação':{prazo:'1 du',prox:'[Consultivo] Verificação de retorno da notificação',col:'Aguardando terceiro'},
+  '[Administrativo] Cobrança de documentos do cliente':{prazo:'2 du + 2 du + síndico',prox:'Retoma a tarefa de produção',col:'Aguardando cliente'},
+  '[Administrativo] Conferência semanal de processos sem tarefa':{prazo:'toda sexta (5 du)',prox:'Repete na próxima sexta',col:'Administrativo interno'},
+  '[Administrativo] Revisão mensal':{prazo:'21 du',prox:'Análise de intimação / tarefa da etapa',col:'Administrativo interno'}
+};
+
+/* =========================================================
+   2. DADOS DE EXEMPLO (fictícios) — substituídos pela API
+   ========================================================= */
+const USERS = {
+  master:{nome:'Acesso master',papel:'Sócio · master',ini:'PK',master:true},
+  controladoria:{nome:'Paula Lemos',papel:'Controladoria',ini:'PL'},
+  ana:{nome:'Ana Ribeiro',papel:'Advogada · cível',ini:'AR',adv:true},
+  bruno:{nome:'Bruno Costa',papel:'Advogado · cotas',ini:'BC',adv:true},
+  carla:{nome:'Carla Dias',papel:'Advogada · trabalhista',ini:'CD',adv:true},
+  comercial:{nome:'Rafael Nunes',papel:'Comercial',ini:'RN'}
+};
+const ROTINA = {
+  controladoria:[['08:30','Ler intimações do dia e lançar a tarefa da providência (objeto e prazo fatal no comentário)'],['10:00','Guias de custas: emitir, enviar e acompanhar pagamentos'],['11:00','Negociação / Concluído na fase: completar cadastro e lançar a 1ª tarefa do advogado'],['14:00','Contratos de honorários e procurações em produção'],['16:30','Sexta: conferência semanal de processos sem tarefa'],['17:30','Relatório de audiências da semana aos clientes']],
+  ana:[['08:30','Prazos fatais do dia e da semana'],['09:00','Tarefas lançadas pela controladoria nas intimações'],['14:00','Elaborações e revisões'],['17:00','Concluir o que foi feito e lançar a próxima tarefa']],
+  bruno:[['08:30','Prazos fatais do dia'],['09:00','Análises pré-jurídicas recebidas do setor de cobrança'],['14:00','Petições iniciais e execuções de cotas'],['17:00','Concluir e lançar a próxima tarefa']],
+  carla:[['08:30','Prazos fatais trabalhistas e audiências da semana'],['09:00','Análises de defesa e documentos do cliente'],['14:00','Defesas, manifestações e cálculos'],['17:00','Concluir e lançar a próxima tarefa']],
+  comercial:[['09:00','Novos leads e contatos'],['10:30','Follow-ups do dia (recorrência a cada 3 du)'],['14:00','Propostas em elaboração e revisão interna de contratos'],['16:00','Cobrança de assinatura e documentos']],
+  master:[['08:30','Painel master: prazos do dia por advogado'],['09:00','Pendências e atrasos da equipe'],['16:00','Processos estagnados e sem tarefa']]
+};
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const TODAY=(()=>{const d=new Date();d.setHours(0,0,0,0);return d})();
+function addDU(n){const d=new Date(TODAY);let s=n<0?-1:1,c=Math.abs(n);while(c>0){d.setDate(d.getDate()+s);if(d.getDay()%6)c--}return iso(d)}
+const HOJE=iso(TODAY);
+
+function seed(){
+  const C=[
+    ['c1','Condomínio Residencial Jardim das Acácias','12.345.678/0001-90','PJ',['mensal','sindico'],'Síndica Marta · (51) 99999-0001'],
+    ['c2','Condomínio Edifício Porto Belo','23.456.789/0001-01','PJ',['mensal'],'Síndico Jorge · (51) 99999-0002'],
+    ['c3','Mercado Bom Preço Ltda.','34.567.890/0001-12','PJ',['avulso'],'RH · (51) 3333-0003'],
+    ['c4','Fernanda Alves','123.456.789-00','PF',['avulso'],'(51) 99999-0004'],
+    ['c5','Condomínio Vivenda do Sol','45.678.901/0001-23','PJ',['mensal','sindico'],'Síndico Paulo · (48) 99999-0005'],
+    ['c6','Transportes Rota Sul Ltda.','56.789.012/0001-34','PJ',['avulso'],'Jurídico · (11) 3333-0006'],
+    ['c7','Lead · Condomínio Bela Vista','—','PJ',['lead'],'Administradora · (51) 3333-0007'],
+    ['c8','Panini & Kerschner','—','PJ',['interno'],'Escritório']
+  ].map(([id,nome,doc,tp,tags,contato])=>({id,nome,doc,tp,tags,contato}));
+  const P=[
+    ['p1','c1','C','Execução de cotas condominiais','Execução','Aguardando escritório','bruno','5001234-11.2026.8.21.0001','BL 02 UNI 304',3],
+    ['p2','c1','E','Atendimentos de assessoria mensal','Consultoria','Atendimentos','controladoria','—','',40],
+    ['p3','c2','C','Ação de cobrança de cotas','Judicial','Aguardando pagamento','bruno','5004321-22.2026.8.21.0001','BL 01 UNI 101',7],
+    ['p4','c3','D','Reclamatória trabalhista','Judicial','Aguardando escritório','carla','0020111-33.2026.5.04.0001','',1],
+    ['p5','c4','A','Ação indenizatória','Judicial','Em revisão','ana','5007777-44.2026.8.21.0010','',2],
+    ['p6','c5','E','Notificação aos moradores','Consultoria','Aguardando terceiro','ana','—','BL 03 UNI 12',6],
+    ['p7','c6','D','Reclamatória trabalhista','Judicial','Aguardando terceiro ou tribunal','carla','0020999-55.2026.5.04.0003','',12],
+    ['p8','c5','A','Agravo de instrumento','Recursal','Aguardando escritório','ana','5030000-66.2026.8.21.7000','',4],
+    ['p9','c7','E','LEAD','Marketing','Proposta enviada','comercial','—','',6],
+    ['p10','c2','E','Elaboração de parecer','Consultoria','Aguardando escritório','ana','—','',2],
+    ['p11','c8','F','Interno – Controladoria','Administrativo','Administrativo interno','controladoria','—','',60],
+    ['p12','c1','C','Ação de cobrança de cotas','Judicial','Voltou para a cobrança','bruno','—','BL 05 UNI 502',18],
+    ['p13','c4','B','Divórcio','Negociação','Aguardando cliente','comercial','—','',3]
+  ].map(([id,cli,grupo,tipo,fase,etapa,resp,cnj,pasta,dias])=>({id,cli,grupo,tipo,fase,etapa,resp,cnj,pasta,dias}));
+  const T=[
+    ['t1','p4','[Trabalhista] Análise da defesa','carla',addDU(0),addDU(10),'Citação recebida em 18/12. Conferir prazo fatal com a intimação.'],
+    ['t2','p7','[Trabalhista] Audiência','carla',addDU(0),addDU(0),'Audiência de instrução, 14h, sala 3 · presencial',true,'14:00'],
+    ['t3','p5','[Processual] Revisão interna de petição inicial','ana',addDU(0),addDU(0),'Inicial redigida por Bruno; revisar e protocolar.'],
+    ['t4','p8','[Processual] Elaboração de petição','ana',addDU(-1),addDU(1),'Contrarrazões ao agravo.'],
+    ['t5','p1','[Processual] Elaboração de petição inicial','bruno',addDU(0),'','Execução de cotas · débito atualizado anexo.'],
+    ['t6','p3','[Custas] Acompanhamento do pagamento da guia','controladoria',addDU(-2),'','Guia enviada à administradora; 1ª cobrança feita.'],
+    ['t7','p10','[Consultivo] Elaboração de parecer','ana',addDU(2),'','Parecer sobre uso de área comum (SLA 5 du).'],
+    ['t8','p9','[Comercial] Follow-up','comercial',addDU(0),'','Follow-up 2 de 5.'],
+    ['t9','p2','[Consultivo] Reunião ou ligação com o cliente','controladoria',addDU(1),'','Reunião com a síndica, 10h · online',true,'10:00'],
+    ['t10','p11','[Administrativo] Conferência semanal de processos sem tarefa','controladoria',addDU(4),'','Rotina de sexta.'],
+    ['t11','p6','[Consultivo] Envio de notificação','ana',addDU(-3),'','Notificação a 3 unidades · verificar retorno.'],
+    ['t12','p13','[Negociação] Cobrança de assinatura e documentos','comercial',addDU(1),'','Cobrança 3 de 5.'],
+    ['t13','p4','[Trabalhista] Preparação de audiência','carla',addDU(3),'','Audiência inicial em 5 du.'],
+    ['t14','p12','[Cobrança de Cotas] Análise pré-jurídica','bruno',addDU(2),'','Devolvido pela cobrança para nova análise.'],
+    ['t15','p1','[Processual] Audiência','bruno',addDU(2),addDU(2),'Audiência de conciliação, 15h30 · CEJUSC',true,'15:30']
+  ].map(([id,proc,tipo,resp,data,fatal,obs,agenda,hora])=>({id,proc,tipo,resp,data,fatal,obs,agenda:!!agenda,hora:hora||'',done:false}));
+  return {clientes:C,processos:P,tarefas:T};
+}
+
+/* =========================================================
+   3. CAMADA DE DADOS — ponto de troca para o ADVBOX
+   Hoje: localStorage. Depois: fetch() para o servidor local
+   (CLI gerado com o CLI-Anything) que fala com a API do ADVBOX.
+   ========================================================= */
+const KEY='pk_esboco_v1';
+const api={
+  db:null,
+  load(){try{this.db=JSON.parse(localStorage.getItem(KEY))}catch(e){} if(!this.db)this.db=seed();},
+  save(){try{localStorage.setItem(KEY,JSON.stringify(this.db))}catch(e){}},
+  reset(){this.db=seed();this.save()},
+  clientes(){return this.db.clientes},            // ADVBOX: GET clientes
+  processos(){return this.db.processos},          // ADVBOX: GET processos (fase/etapa)
+  tarefas(){return this.db.tarefas},              // ADVBOX: GET tarefas
+  addCliente(c){c.id='c'+Date.now();this.db.clientes.push(c);this.save();return c},       // ADVBOX: POST cliente
+  addProcesso(p){p.id='p'+Date.now();p.dias=0;this.db.processos.push(p);this.save();return p}, // ADVBOX: POST processo
+  addTarefa(t){t.id='t'+Date.now();t.done=false;this.db.tarefas.push(t);this.save();return t}, // ADVBOX: POST /posts (confirmado)
+  toggle(id){const t=this.db.tarefas.find(x=>x.id===id);t.done=!t.done;this.save();return t},   // ADVBOX: concluir tarefa
+  mover(pid,etapa){const p=this.db.processos.find(x=>x.id===pid);p.etapa=etapa;p.dias=0;this.save()} // ADVBOX: mover card (teste T12)
+};
+
+/* =========================================================
+   4. HELPERS
+   ========================================================= */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cli=id=>api.clientes().find(c=>c.id===id)||{nome:'—'};
+const proc=id=>api.processos().find(p=>p.id===id)||{};
+const fmt=s=>{if(!s)return'';const [y,m,d]=s.split('-');return d+'/'+m};
+const DOW=['dom','seg','ter','qua','qui','sex','sáb'];
+const fmtLong=s=>{const d=new Date(s+'T00:00');return DOW[d.getDay()]+', '+fmt(s)};
+const I={
+  home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/>',
+  cal:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  kan:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/>',
+  task:'<path d="m9 11 3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  gauge:'<path d="M12 14 16 9"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/>',
+  flow:'<circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v3a3 3 0 0 0 3 3h6"/>',
+  alert:'<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>',
+  pause:'<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+  file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
+  print:'<path d="M6 9V2h12v7"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v8H6z"/>',
+  sheet:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>',
+  report:'<path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/>'
+};
+const ic=(n,st='')=>`<svg class="i" viewBox="0 0 24 24" ${st}>${I[n]}</svg>`;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)}
+function estagnado(p){const lim=(ESTAGNADO[p.fase]||{})[p.etapa];return lim&&p.dias>=lim?lim:0}
+function status(t){if(t.done)return'done';const ref=t.fatal&&t.fatal<t.data?t.fatal:t.data;if(ref<HOJE)return'late';if(t.data===HOJE||t.fatal===HOJE)return'today';return'next'}
+function pfx(tipo){return esc(tipo).replace(/^(\[[^\]]+\])/,'<span class="pfx">$1</span>')}
+
+/* =========================================================
+   5. SESSÃO (login com hash; no sistema real a senha fica
+   em PBKDF2 no servidor, como no Painel OS)
+   ========================================================= */
+let ME=null, AS=null; // AS = usuário que o master está vendo
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+let PASS_OK=null;
+(async()=>{PASS_OK=await sha('pk2027')})();
+$('#fLogin').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const u=$('#lu').value.trim().toLowerCase(), h=await sha($('#lp').value);
+  if(!USERS[u]||h!==PASS_OK){$('#lerr').textContent='Usuário ou senha incorretos.';return}
+  $('#lerr').textContent='';login(u);
+});
+document.querySelectorAll('.demo button').forEach(b=>b.addEventListener('click',()=>{$('#lu').value=b.dataset.u;$('#lp').value='pk2027';$('#lp').focus()}));
+function login(u){ME=u;AS=null;sessionStorage.setItem('pk_me',u);$('#login').style.display='none';$('#app').style.display='block';
+  const U=USERS[u];$('#meAv').textContent=U.ini;$('#meName').textContent=U.nome;$('#meRole').textContent=U.papel;
+  renderSync();buildNav();go(U.master?'master':'dia')}
+$('#logout').addEventListener('click',()=>{sessionStorage.removeItem('pk_me');location.hash='';location.reload()});
+
+/* =========================================================
+   6. NAVEGAÇÃO
+   ========================================================= */
+let CUR='dia';
+function who(){return AS||ME}
+function buildNav(){
+  const U=USERS[ME];const mine=api.tarefas().filter(t=>t.resp===ME&&!t.done&&status(t)!=='next').length;
+  const items=[];
+  if(U.master)items.push(['master','gauge','Painel master']);
+  items.push(['dia','home','Meu dia',U.master?'':mine],['agenda','cal','Agenda'],['processos','kan','Processos'],['tarefas','task','Tarefas'],['clientes','users','Clientes'],['relatorios','report','Relatórios']);
+  let h='<span class="pill"></span>';items.forEach(([k,i,l,c])=>{h+=`<a data-go="${k}" class="${CUR===k?'on':''}">${ic(i)}<span class="lbl">${l}</span>${c?`<span class="cnt">${c}</span>`:''}</a>`});
+  h+=`<div class="sep">Referência</div><a data-go="workflow">${ic('flow')}<span class="lbl">Workflow e fases</span></a>`;
+  $('#nav').innerHTML=h;
+  $('#nav').querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>go(a.dataset.go)));
+  const pill=$('#nav .pill'),on=$('#nav a.on');
+  if(on){pill.style.transition='none';pill.style.transform='translateY('+(window._pillY??on.offsetTop)+'px)';pill.offsetWidth;pill.style.transition='';pill.style.transform='translateY('+on.offsetTop+'px)';window._pillY=on.offsetTop}else pill.style.opacity=0;
+}
+function go(v){CUR=v;buildNav();
+  const va=$('#viewas');
+  if(AS&&v!=='master'){va.classList.add('on');$('#viewasTxt').textContent='Você está vendo o painel de '+USERS[AS].nome+' como master.'}else va.classList.remove('on');
+  ({master:vMaster,dia:vDia,agenda:vAgenda,processos:vProcessos,tarefas:vTarefas,clientes:vClientes,workflow:vWorkflow,relatorios:vRelatorios}[v])();
+  anim();window.scrollTo(0,0)}
+/* animação de entrada: cartões sobem em cascata e os números contam */
+function anim(){
+  $('#view').querySelectorAll('.ph,.card,.day,.col,.board .kc').forEach((el,i)=>{el.classList.remove('rise');el.style.setProperty('--i',Math.min(i,14));void el.offsetWidth;el.classList.add('rise')});
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  $('#view').querySelectorAll('.kpi .v').forEach(el=>{const n=+el.textContent;if(!n)return;const t0=performance.now();
+    const step=t=>{const k=Math.min(1,(t-t0)/700);el.textContent=Math.round(n*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(step)};el.textContent='0';requestAnimationFrame(step)})}
+/* tema: noite (preto e dourado) e dia (preto e branco) */
+function setTheme(t,ev){const apply=()=>{document.documentElement.dataset.theme=t;localStorage.setItem('pk_tema',t)};
+  if(!document.startViewTransition||matchMedia('(prefers-reduced-motion: reduce)').matches){apply();return}
+  const x=ev?ev.clientX:innerWidth-40,y=ev?ev.clientY:40,r=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+  document.startViewTransition(apply).ready.then(()=>document.documentElement.animate({clipPath:['circle(0 at '+x+'px '+y+'px)','circle('+r+'px at '+x+'px '+y+'px)']},{duration:650,easing:'cubic-bezier(.22,1,.36,1)',pseudoElement:'::view-transition-new(root)'}))}
+document.querySelectorAll('[data-theme-toggle]').forEach(b=>b.addEventListener('click',e=>setTheme(document.documentElement.dataset.theme==='dia'?'noite':'dia',e)));
+$('#viewasOff').addEventListener('click',()=>{AS=null;go('master')});
+
+/* =========================================================
+   7. TELAS
+   ========================================================= */
+function taskLi(t,showWho){
+  const p=proc(t.proc),s=status(t);
+  const when=t.fatal?`<span class="tag ${t.fatal<=HOJE?'red':'amb'}">${ic('alert')}fatal ${fmt(t.fatal)}</span>`:'';
+  return `<li class="${s==='late'?'late':''}"><button class="chk ${t.done?'done':''}" data-tk="${t.id}" aria-label="Concluir">${ic('check','style="width:13px;height:13px"')}</button>
+  <div class="t"><b class="${t.done?'dn':''}">${pfx(t.tipo)}</b><div class="meta"><span>${esc(cli(p.cli).nome)}</span><span>${esc(p.fase)} · ${esc(p.etapa)}</span>${showWho?`<span>${esc(USERS[t.resp].nome)}</span>`:''}</div>
+  ${t.obs?`<div class="meta">${esc(t.obs)}</div>`:''}</div>
+  <div class="when">${t.hora?`<div>${t.hora}</div>`:''}<div>${s==='late'?'<span class="tag red">atrasada</span>':fmtLong(t.data)}</div><div style="margin-top:4px">${when}</div></div></li>`}
+function bindChecks(root,rer){root.querySelectorAll('[data-tk]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();const t=api.toggle(b.dataset.tk);
+  if(t.done){const nx=(TAREFAS[t.tipo]||{}).prox;toast(nx?'Concluída. Próxima sugerida: '+nx:'Tarefa concluída.')}rer()}))}
+
+function vDia(){
+  const u=who(),U=USERS[u];
+  const ts=api.tarefas().filter(t=>t.resp===u);
+  const late=ts.filter(t=>status(t)==='late'),today=ts.filter(t=>status(t)==='today'),next=ts.filter(t=>status(t)==='next').sort((a,b)=>a.data<b.data?-1:1);
+  const fatHoje=ts.filter(t=>!t.done&&t.fatal===HOJE).length;
+  const ev=ts.filter(t=>t.agenda&&!t.done&&t.data===HOJE);
+  const myP=api.processos().filter(p=>p.resp===u&&p.fase!=='Arquivamento');
+  const stag=myP.filter(estagnado);
+  const h=new Date().getHours(), saud=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
+  $('#view').innerHTML=`
+  <div class="ph"><div><div class="over">${fmtLong(HOJE)}</div><h2>${saud}, ${esc(U.nome.split(' ')[0])}</h2><p>${U.papel}</p></div></div>
+  <div class="grid g4" style="margin-bottom:16px">
+    <div class="card kpi ${fatHoje?'red':''}"><div class="lab">${ic('alert')}Prazos fatais hoje</div><div class="v">${fatHoje}</div><div class="s">campo prazo fatal do ADVBOX</div></div>
+    <div class="card kpi ${late.length?'amb':''}"><div class="lab">${ic('clock')}Atrasadas</div><div class="v">${late.length}</div><div class="s">data da tarefa vencida</div></div>
+    <div class="card kpi"><div class="lab">${ic('task')}Para hoje</div><div class="v">${today.length}</div><div class="s">${next.length} nos próximos dias</div></div>
+    <div class="card kpi"><div class="lab">${ic('pause')}Estagnados</div><div class="v">${stag.length}</div><div class="s">de ${myP.length} processos seus</div></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>Hoje<span class="sp"></span><small>${late.length+today.length} tarefas</small></h3>
+      <ul class="tl" id="tlToday">${[...late,...today].map(t=>taskLi(t)).join('')||'<div class="empty">Nada para hoje.</div>'}</ul>
+      <h3 style="margin-top:22px">Próximos dias</h3>
+      <ul class="tl" id="tlNext">${next.slice(0,6).map(t=>taskLi(t)).join('')||'<div class="empty">Sem tarefas futuras.</div>'}</ul></div>
+    <div class="grid" style="align-content:start">
+      <div class="card"><h3>${ic('cal')}Agenda de hoje</h3>${ev.length?`<ul class="tl">${ev.map(t=>`<li><div class="when" style="text-align:left;width:52px">${t.hora}</div><div class="t"><b>${pfx(t.tipo)}</b><div class="meta">${esc(cli(proc(t.proc).cli).nome)} · ${esc(t.obs)}</div></div></li>`).join('')}</ul>`:'<div class="empty">Nenhum compromisso com hora.</div>'}</div>
+      <div class="card routine"><h3>${ic('clock')}Rotina interna<span class="sp"></span><small>${esc(U.papel)}</small></h3><ul>${(ROTINA[u]||[]).map(([h,t])=>`<li><span class="h">${h}</span><span>${esc(t)}</span></li>`).join('')}</ul></div>
+      ${stag.length?`<div class="card"><h3>${ic('pause')}Parados além do limite</h3><ul class="tl">${stag.map(p=>`<li data-p="${p.id}" style="cursor:pointer"><div class="t"><b>${esc(cli(p.cli).nome)}</b><div class="meta">${esc(p.fase)} · ${esc(p.etapa)}</div></div><span class="tag amb">${p.dias} dias · limite ${estagnado(p)}</span></li>`).join('')}</ul></div>`:''}
+    </div>
+  </div>`;
+  bindChecks($('#view'),vDia);
+  $('#view').querySelectorAll('[data-p]').forEach(li=>li.addEventListener('click',()=>openProc(li.dataset.p)));
+}
+
+function vMaster(){
+  AS=null;$('#viewas').classList.remove('on');
+  const T=api.tarefas().filter(t=>!t.done), P=api.processos().filter(p=>p.fase!=='Arquivamento');
+  const fat=T.filter(t=>t.fatal===HOJE), late=T.filter(t=>status(t)==='late'), stag=P.filter(estagnado);
+  const semTarefa=P.filter(p=>!T.some(t=>t.proc===p.id)&&!['Aguardando terceiro ou tribunal','Atendimentos','Administrativo interno','Voltou para a cobrança'].includes(p.etapa));
+  const team=Object.keys(USERS).filter(k=>!USERS[k].master);
+  const rows=team.map(k=>{const ts=T.filter(t=>t.resp===k);return{k,hoje:ts.filter(t=>status(t)==='today').length,late:ts.filter(t=>status(t)==='late').length,fat:ts.filter(t=>t.fatal===HOJE).length,sem:ts.filter(t=>t.data<=addDU(5)).length,tot:ts.length}});
+  const max=Math.max(1,...rows.map(r=>r.tot));
+  const advs=team.filter(k=>USERS[k].adv);
+  $('#view').innerHTML=`
+  <div class="ph"><div><div class="over">Painel master · ${fmtLong(HOJE)}</div><h2>O escritório hoje</h2><p>Pendências de todos, prazos do dia e processos parados. Base: espelho do ADVBOX de ${fmtSync(ultimaSync())}.</p></div><div class="sp"></div><button class="btn" id="goRep">${ic('report')}Extrair relatório</button></div>
+  <div class="grid g4" style="margin-bottom:16px">
+    <div class="card kpi ${fat.length?'red':''}"><div class="lab">${ic('alert')}Prazos fatais hoje</div><div class="v">${fat.length}</div><div class="s">${advs.filter(a=>fat.some(t=>t.resp===a)).length} advogado(s) com prazo</div></div>
+    <div class="card kpi ${late.length?'amb':''}"><div class="lab">${ic('clock')}Tarefas atrasadas</div><div class="v">${late.length}</div><div class="s">em toda a equipe</div></div>
+    <div class="card kpi"><div class="lab">${ic('pause')}Estagnados</div><div class="v">${stag.length}</div><div class="s">acima do limite da coluna</div></div>
+    <div class="card kpi"><div class="lab">${ic('task')}Sem tarefa aberta</div><div class="v">${semTarefa.length}</div><div class="s">fora das colunas que podem ficar sem</div></div>
+  </div>
+  <div class="card" style="margin-bottom:16px"><h3>${ic('alert')}Prazos abertos para hoje, por advogado</h3>
+    <div class="grid g3">${advs.map(a=>{const ts=T.filter(t=>t.resp===a&&(t.fatal===HOJE||status(t)==='late'||t.data===HOJE));
+      return `<div class="sub">
+        <div class="who" style="margin-bottom:8px"><div class="av">${USERS[a].ini}</div><div style="flex:1"><b>${esc(USERS[a].nome)}</b><span>${esc(USERS[a].papel)}</span></div>
+        <button class="btn sm" data-as="${a}">${ic('eye')}Abrir painel</button></div>
+        ${ts.length?ts.map(t=>`<div style="padding:7px 0;border-top:1px solid var(--line);font-size:13px"><div>${pfx(t.tipo)}</div><div class="muted" style="font-size:12px">${esc(cli(proc(t.proc).cli).nome)} · ${t.fatal===HOJE?'<span style="color:var(--err)">fatal hoje</span>':status(t)==='late'?'<span style="color:var(--warn)">atrasada</span>':'para hoje'}${t.hora?' · '+t.hora:''}</div></div>`).join(''):'<div class="muted" style="font-size:13px;padding:6px 0">Sem prazo aberto hoje.</div>'}
+      </div>`}).join('')}</div></div>
+  <div class="grid g2">
+    <div class="card"><h3>${ic('users')}Equipe · o que cada um tem pendente</h3>
+      <table><thead><tr><th>Pessoa</th><th class="n">Hoje</th><th class="n">Atrasadas</th><th class="n hide-m">5 du</th><th class="hide-m">Carga</th><th></th></tr></thead><tbody>
+      ${rows.map(r=>`<tr data-as="${r.k}"><td><div class="who"><div class="av">${USERS[r.k].ini}</div><div><b>${esc(USERS[r.k].nome)}</b><span>${esc(USERS[r.k].papel)}</span></div></div></td>
+        <td class="n">${r.hoje}</td><td class="n" style="${r.late?'color:var(--warn)':''}">${r.late}</td><td class="n hide-m">${r.sem}</td>
+        <td class="hide-m"><div class="bar"><i class="${r.tot/max>.75?'hot':''}" style="width:${r.tot/max*100}%"></i></div></td><td style="color:var(--ink3)">${ic('arrow')}</td></tr>`).join('')}
+      </tbody></table></div>
+    <div class="grid" style="align-content:start">
+      <div class="card"><h3>${ic('pause')}Processos estagnados</h3>${stag.length?`<ul class="tl">${stag.map(p=>`<li data-p="${p.id}" style="cursor:pointer"><div class="t"><b>${esc(cli(p.cli).nome)}</b><div class="meta">${esc(p.fase)} · ${esc(p.etapa)} · ${esc(USERS[p.resp].nome)}</div></div><span class="tag amb">${p.dias}d / ${estagnado(p)}d</span></li>`).join('')}</ul>`:'<div class="empty">Nenhum.</div>'}</div>
+      <div class="card"><h3>${ic('task')}Sem tarefa aberta</h3>${semTarefa.length?`<ul class="tl">${semTarefa.map(p=>`<li data-p="${p.id}" style="cursor:pointer"><div class="t"><b>${esc(cli(p.cli).nome)}</b><div class="meta">${esc(p.fase)} · ${esc(p.etapa)} · ${esc(USERS[p.resp].nome)}</div></div></li>`).join('')}</ul>`:'<div class="empty">Todos os processos têm próxima tarefa.</div>'}</div>
+    </div>
+  </div>`;
+  $('#goRep').addEventListener('click',()=>{REP='painel';go('relatorios')});
+  $('#view').querySelectorAll('[data-as]').forEach(b=>b.addEventListener('click',()=>{AS=b.dataset.as;go('dia')}));
+  $('#view').querySelectorAll('[data-p]').forEach(li=>li.addEventListener('click',()=>openProc(li.dataset.p)));
+}
+
+let AG_ALL=false, AG_OFF=0;
+function vAgenda(){
+  const u=who(),master=USERS[ME].master;
+  const mon=new Date(TODAY);mon.setDate(mon.getDate()-((mon.getDay()+6)%7)+AG_OFF*7);
+  const days=[...Array(5)].map((_,i)=>{const d=new Date(mon);d.setDate(d.getDate()+i);return iso(d)});
+  const T=api.tarefas().filter(t=>!t.done&&(AG_ALL||t.resp===u));
+  const kind=t=>t.fatal&&t.fatal===t.data&&!t.agenda?'prazo':/Audiência/.test(t.tipo)?'aud':/Reunião/.test(t.tipo)?'reu':'';
+  $('#view').innerHTML=`
+  <div class="ph"><div><div class="over">Agenda</div><h2>Semana de ${fmt(days[0])} a ${fmt(days[4])}</h2><p>Compromissos com hora e tarefas com prazo, como no "Lançar na agenda" do ADVBOX.</p></div><div class="sp"></div>
+    ${master||AS?`<div class="seg"><button class="${AG_ALL?'':'on'}" data-ag="0">${AS?'Desta pessoa':'Minha'}</button><button class="${AG_ALL?'on':''}" data-ag="1">Todos</button></div>`:''}
+    <div class="seg"><button data-wk="-1">Anterior</button><button data-wk="0" class="${AG_OFF===0?'on':''}">Esta semana</button><button data-wk="1">Próxima</button></div></div>
+  <div class="legend" style="margin-bottom:12px"><span><i style="background:var(--err)"></i>Prazo fatal</span><span><i style="background:var(--gold)"></i>Audiência</span><span><i style="background:var(--ok)"></i>Reunião</span><span><i style="background:var(--blueT)"></i>Tarefa</span></div>
+  <div class="week">${days.map(d=>{const evs=T.filter(t=>t.data===d||t.fatal===d).sort((a,b)=>(a.hora||'99')<(b.hora||'99')?-1:1);
+    return `<div class="day ${d===HOJE?'today':''}"><h4><span>${fmtLong(d)}</span><span class="muted">${evs.length||''}</span></h4>
+    ${evs.map(t=>`<div class="ev ${t.agenda?kind(t):t.fatal===d?'prazo':kind(t)}" data-p="${t.proc}"><b>${t.hora?t.hora+' · ':''}${esc(t.tipo.replace(/^\[[^\]]+\]\s*/,''))}</b><span>${esc(cli(proc(t.proc).cli).nome)}${AG_ALL?' · '+esc(USERS[t.resp].nome.split(' ')[0]):''}${t.fatal===d?' · prazo fatal':''}</span></div>`).join('')||'<div class="muted" style="font-size:12.5px">Livre</div>'}</div>`}).join('')}</div>`;
+  $('#view').querySelectorAll('[data-ag]').forEach(b=>b.addEventListener('click',()=>{AG_ALL=b.dataset.ag==='1';vAgenda()}));
+  $('#view').querySelectorAll('[data-wk]').forEach(b=>b.addEventListener('click',()=>{const v=+b.dataset.wk;AG_OFF=v===0?0:AG_OFF+v;vAgenda()}));
+  $('#view').querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>openProc(b.dataset.p)));
+}
+
+let PF='Judicial', P_MINE=false;
+function vProcessos(){
+  const u=who();
+  const all=api.processos();
+  const ps=all.filter(p=>p.fase===PF&&(!P_MINE||p.resp===u));
+  $('#view').innerHTML=`
+  <div class="ph"><div><div class="over">Processos · CRM</div><h2>${PF}</h2><p>Um card por processo, em uma coluna por vez. O card pode pular colunas e ir direto para o entrave atual.</p></div><div class="sp"></div>
+    <div class="seg"><button class="${P_MINE?'':'on'}" data-m="0">Todos</button><button class="${P_MINE?'on':''}" data-m="1">Meus</button></div></div>
+  <div class="seg" style="margin-bottom:16px">${Object.keys(FASES).map(f=>`<button class="${f===PF?'on':''}" data-f="${f}">${f} <span style="opacity:.7">${all.filter(p=>p.fase===f).length||''}</span></button>`).join('')}</div>
+  <div class="board">${FASES[PF].map(col=>{const cs=ps.filter(p=>p.etapa===col);
+    return `<div class="col"><h4>${esc(col)}<span>${cs.length}</span></h4>${cs.map(p=>{const st=estagnado(p),open=api.tarefas().filter(t=>t.proc===p.id&&!t.done);
+      return `<div class="kc" data-p="${p.id}"><b>${esc(cli(p.cli).nome)}</b><div class="m">${esc(p.tipo)} · grupo ${p.grupo}</div>
+      <div class="r">${st?`<span class="tag amb">${ic('pause')}${p.dias}d</span>`:`<span class="tag">${p.dias}d na coluna</span>`}${open.length?`<span class="tag blue">${open.length} tarefa${open.length>1?'s':''}</span>`:''}<div class="av" title="${esc(USERS[p.resp].nome)}">${USERS[p.resp].ini}</div></div></div>`}).join('')}</div>`}).join('')}</div>`;
+  $('#view').querySelectorAll('[data-f]').forEach(b=>b.addEventListener('click',()=>{PF=b.dataset.f;vProcessos()}));
+  $('#view').querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{P_MINE=b.dataset.m==='1';vProcessos()}));
+  $('#view').querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>openProc(b.dataset.p)));
+}
+
+let TF='abertas', T_ALL=false;
+function vTarefas(){
+  const u=who(),master=USERS[ME].master;
+  let T=api.tarefas().filter(t=>T_ALL||t.resp===u);
+  T=TF==='abertas'?T.filter(t=>!t.done):TF==='concluidas'?T.filter(t=>t.done):T;
+  T.sort((a,b)=>a.data<b.data?-1:1);
+  const g={late:[],today:[],next:[],done:[]};T.forEach(t=>g[status(t)].push(t));
+  const sec=(k,l)=>g[k].length?`<h3 style="margin-top:18px">${l}<span class="sp"></span><small>${g[k].length}</small></h3><ul class="tl">${g[k].map(t=>taskLi(t,T_ALL)).join('')}</ul>`:'';
+  $('#view').innerHTML=`
+  <div class="ph"><div><div class="over">Tarefas</div><h2>${T_ALL?'Todas as tarefas':'Suas tarefas'}</h2><p>Quem conclui lança a próxima (R-19). Ao concluir, o sistema sugere a tarefa seguinte do fluxo.</p></div><div class="sp"></div>
+  ${master||AS?`<div class="seg"><button class="${T_ALL?'':'on'}" data-a="0">${AS?'Desta pessoa':'Minhas'}</button><button class="${T_ALL?'on':''}" data-a="1">Equipe</button></div>`:''}
+  <div class="seg">${[['abertas','Abertas'],['concluidas','Concluídas'],['todas','Todas']].map(([k,l])=>`<button class="${TF===k?'on':''}" data-tf="${k}">${l}</button>`).join('')}</div></div>
+  <div class="card">${sec('late','Atrasadas')+sec('today','Hoje')+sec('next','Próximas')+sec('done','Concluídas')||'<div class="empty">Nenhuma tarefa.</div>'}</div>`;
+  const first=$('#view .card h3');if(first)first.style.marginTop='0';
+  $('#view').querySelectorAll('[data-tf]').forEach(b=>b.addEventListener('click',()=>{TF=b.dataset.tf;vTarefas()}));
+  $('#view').querySelectorAll('[data-a]').forEach(b=>b.addEventListener('click',()=>{T_ALL=b.dataset.a==='1';vTarefas()}));
+  bindChecks($('#view'),vTarefas);
+}
+
+function vClientes(){
+  const q=($('#q').value||'').toLowerCase();
+  const C=api.clientes().filter(c=>!q||c.nome.toLowerCase().includes(q)||c.doc.includes(q));
+  $('#view').innerHTML=`
+  <div class="ph"><div><div class="over">Clientes</div><h2>Cadastro de clientes</h2><p>Tags do R-24 na descrição: #mensal, #avulso, #sindico, #rescindido, #adverso.</p></div><div class="sp"></div><button class="btn" data-new="cliente">${ic('users')}Novo cliente</button></div>
+  <div class="card"><table><thead><tr><th>Cliente</th><th class="hide-m">CPF / CNPJ</th><th>Tags</th><th class="n">Processos</th></tr></thead><tbody>
+  ${C.map(c=>`<tr data-c="${c.id}"><td><div class="who"><div class="av">${esc(c.nome.replace(/^(Lead · |Condomínio )/,'').slice(0,2).toUpperCase())}</div><div><b>${esc(c.nome)}</b><span>${esc(c.contato)}</span></div></div></td>
+  <td class="hide-m num">${esc(c.doc)}</td><td><div class="chips">${c.tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div></td><td class="n">${api.processos().filter(p=>p.cli===c.id).length}</td></tr>`).join('')}
+  </tbody></table></div>`;
+  $('#view').querySelector('[data-new]').addEventListener('click',()=>openNew('cliente'));
+  $('#view').querySelectorAll('[data-c]').forEach(r=>r.addEventListener('click',()=>openCli(r.dataset.c)));
+}
+
+function vWorkflow(){
+  const flows=[
+    ['Comercial (Marketing → Negociação)',['Novo lead','Em contato','Reunião agendada','Proposta enviada','Follow-up 1 a 5','Aceite','Pedido de contrato','Elaboração do contrato (controladoria)','Revisão (comercial)','Envio e cobrança de assinatura','Assinatura da Dra. Liliani','Concluído na fase']],
+    ['Entrada do caso',['Negociação / Concluído na fase','Controladoria completa o cadastro','Lança a 1ª tarefa do advogado','Quem recebe confere os documentos','Faltando: Cobrança de documentos do cliente']],
+    ['Cível (grupos A e B)',['Aguardando escritório','Elaboração de petição inicial','Revisão interna (se redigida por outro)','Protocolo','Aguardando terceiro ou tribunal','Intimação → controladoria lança a providência']],
+    ['Cobrança de cotas (grupo C)',['Setor de cobrança cria o card','Análise pré-jurídica (5 du)','Ajuizar · faltam documentos · Voltou para a cobrança · pago','Atualização do débito + inicial','Protocolo (sem revisão)','Custas: emissão → Aguardando pagamento']],
+    ['Trabalhista (grupo D, reclamado)',['Citação: controladoria lança Análise da defesa','Elaboração de defesa (D-5)','Revisão do advogado responsável (D-3)','Protocolo','Preparação de audiência (5 du antes)','Audiência','Comunicação de decisão ao cliente']],
+    ['Consultivo (grupo E)',['Atendimentos (card permanente)','Registro de atendimento no mesmo dia','Serviço gerado = processo vinculado','Aguardando escritório (5 e 30 du)','Em revisão','Aguardando assinatura','Aguardando terceiro (notificação)','Concluído na fase']]
+  ];
+  $('#view').innerHTML=`
+  <div class="ph"><div><div class="over">Referência</div><h2>Workflow, fases e etapas</h2><p>Sugestão a partir das regras aprovadas (R-11 a R-43). Cada fase tem as mesmas colunas de trabalho; o card fica na coluna do entrave atual.</p></div></div>
+  <div class="grid g2" style="margin-bottom:16px">
+    <div class="card"><h3>Caminho de cada área</h3>${flows.map(([t,s])=>`<div style="margin-bottom:16px"><div style="font-weight:600;margin-bottom:4px">${t}</div><div class="flow">${s.map((x,i)=>`${i?`<span class="muted">${ic('arrow','style="width:13px;height:13px"')}</span>`:''}<span class="tag">${esc(x)}</span>`).join('')}</div></div>`).join('')}</div>
+    <div class="card"><h3>Fases e colunas</h3><table><tbody>${Object.entries(FASES).map(([f,cols])=>`<tr style="cursor:default"><td style="width:120px;font-weight:600;vertical-align:top">${f}</td><td><div class="chips">${cols.map(c=>{const l=(ESTAGNADO[f]||{})[c];return `<span class="tag">${esc(c)}${l?` · ${l}d`:''}</span>`}).join('')}</div></td></tr>`).join('')}</tbody></table>
+    <p class="hint">O número ao lado da coluna é o limite de dias para o alerta de estagnado (R-28).</p></div>
+  </div>
+  <div class="card"><h3>Grupos de ação</h3><div class="grid g3">${Object.entries(GRUPOS).map(([k,v])=>`<div><b>${k} · ${v}</b><div class="hint">${TIPOS_ACAO[k].join(', ')}</div></div>`).join('')}</div></div>`;
+}
+
+/* =========================================================
+   8. DRAWERS (ficha do processo e do cliente)
+   ========================================================= */
+function openDrawer(html){$('#drawer').innerHTML=html;$('#drawer').classList.add('open');$('#scrim').classList.add('open');
+  $('#drawer').querySelector('[data-close]').addEventListener('click',closeAll)}
+function closeAll(){$('#drawer').classList.remove('open');$('#modal').classList.remove('open');$('#scrim').classList.remove('open')}
+$('#scrim').addEventListener('click',closeAll);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeAll();$('#newMenu').classList.remove('open')}});
+
+function openProc(id){
+  const p=proc(id),c=cli(p.cli),ts=api.tarefas().filter(t=>t.proc===id),st=estagnado(p);
+  openDrawer(`<div class="mh"><h3>${esc(c.nome)}</h3><button class="icobtn" data-close aria-label="Fechar">${ic('x')}</button></div>
+  <div class="steps">${FASES[p.fase].map(s=>`<span class="${s===p.etapa?'on':''}">${esc(s)}</span>`).join('')}</div>
+  <dl class="kv"><dt>Tipo de ação</dt><dd>${esc(p.tipo)}</dd><dt>Grupo</dt><dd>${p.grupo} · ${esc(GRUPOS[p.grupo])}</dd><dt>Fase / coluna</dt><dd>${esc(p.fase)} · ${esc(p.etapa)} ${st?`<span class="tag amb">estagnado</span>`:''}</dd>
+  <dt>Responsável</dt><dd>${esc(USERS[p.resp].nome)}</dd><dt>Nº do processo</dt><dd class="num">${esc(p.cnj)}</dd>${p.pasta?`<dt>Pasta</dt><dd>${esc(p.pasta)}</dd>`:''}<dt>Na coluna há</dt><dd>${p.dias} dias</dd></dl>
+  <div class="field"><label class="f">Mover para a coluna</label><div style="display:flex;gap:8px"><select class="inp" id="mvSel">${FASES[p.fase].map(s=>`<option ${s===p.etapa?'selected':''}>${esc(s)}</option>`).join('')}</select><button class="btn" id="mvBtn">Mover</button></div>
+  <div class="hint">No ADVBOX o Flowter não move card; mover pela API depende do teste T12.</div></div>
+  <h3 style="font:600 15px var(--disp);margin:18px 0 6px;display:flex;align-items:center">Tarefas<span style="flex:1"></span><button class="btn sm" id="addT">${ic('task')}Nova tarefa</button></h3>
+  <ul class="tl">${ts.map(t=>taskLi(t,true)).join('')||'<div class="empty">Sem tarefa aberta.</div>'}</ul>`);
+  $('#mvBtn').addEventListener('click',()=>{api.mover(id,$('#mvSel').value);toast('Card movido para '+$('#mvSel').value);closeAll();go(CUR)});
+  $('#addT').addEventListener('click',()=>{closeAll();openNew('tarefa',{proc:id})});
+  bindChecks($('#drawer'),()=>openProc(id));
+}
+function openCli(id){
+  const c=cli(id),ps=api.processos().filter(p=>p.cli===id);
+  openDrawer(`<div class="mh"><h3>${esc(c.nome)}</h3><button class="icobtn" data-close aria-label="Fechar">${ic('x')}</button></div>
+  <dl class="kv"><dt>${c.tp==='PF'?'CPF':'CNPJ'}</dt><dd class="num">${esc(c.doc)}</dd><dt>Contato</dt><dd>${esc(c.contato)}</dd><dt>Tags</dt><dd>${c.tags.map(t=>'#'+esc(t)).join(' ')}</dd></dl>
+  <h3 style="font:600 15px var(--disp);margin:0 0 6px;display:flex;align-items:center">Processos<span style="flex:1"></span><button class="btn sm" id="addP">Novo processo</button></h3>
+  <ul class="tl">${ps.map(p=>`<li data-p="${p.id}" style="cursor:pointer"><div class="t"><b>${esc(p.tipo)}</b><div class="meta">${esc(p.fase)} · ${esc(p.etapa)} · ${esc(USERS[p.resp].nome)}</div></div>${ic('arrow')}</li>`).join('')||'<div class="empty">Nenhum processo.</div>'}</ul>`);
+  $('#addP').addEventListener('click',()=>{closeAll();openNew('processo',{cli:id})});
+  $('#drawer').querySelectorAll('[data-p]').forEach(li=>li.addEventListener('click',()=>openProc(li.dataset.p)));
+}
+
+/* =========================================================
+   9. CADASTROS (modais)
+   ========================================================= */
+$('#newBtn').addEventListener('click',e=>{e.stopPropagation();$('#newMenu').classList.toggle('open')});
+document.addEventListener('click',()=>$('#newMenu').classList.remove('open'));
+$('#newMenu').querySelectorAll('[data-new]').forEach(b=>b.addEventListener('click',()=>openNew(b.dataset.new)));
+const opt=(arr,sel)=>arr.map(([v,l])=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(l)}</option>`).join('');
+const peopleOpt=sel=>opt(Object.keys(USERS).filter(k=>!USERS[k].master).map(k=>[k,USERS[k].nome+' · '+USERS[k].papel]),sel);
+
+function openNew(kind,pre={}){
+  const m=$('#modal');let h='';
+  if(kind==='cliente'){h=`<div class="mh"><h3>Novo cliente</h3><button class="icobtn" data-close aria-label="Fechar">${ic('x')}</button></div>
+    <form id="fN"><div class="seg" style="margin-bottom:14px" id="tpSeg"><button type="button" class="on" data-tp="PJ">Pessoa jurídica</button><button type="button" data-tp="PF">Pessoa física</button></div>
+    <div class="field"><label class="f">Nome ou razão social</label><input class="inp" name="nome" required></div>
+    <div class="row2"><div class="field"><label class="f" id="docL">CNPJ</label><input class="inp" name="doc" required placeholder="00.000.000/0000-00"></div>
+    <div class="field"><label class="f">Contato principal</label><input class="inp" name="contato" placeholder="Nome · telefone"></div></div>
+    <div class="field"><label class="f">Tags (R-24)</label><div class="chips">${['mensal','avulso','sindico','rescindido','adverso','parceria_volpato'].map(t=>`<label><input type="checkbox" name="tag" value="${t}"><span>#${t}</span></label>`).join('')}</div></div>
+    <div class="sugg"><b>Depois de salvar:</b> com assessoria mensal (#mensal), o sistema sugere criar o card permanente "Consultivo – nome" em Consultoria / Atendimentos (R-21).</div>
+    <div class="foot"><button type="button" class="btn" data-close2>Cancelar</button><button class="btn pri">Salvar cliente</button></div></form>`}
+  if(kind==='processo'){const g=pre.grupo||'A';h=`<div class="mh"><h3>Novo processo</h3><button class="icobtn" data-close aria-label="Fechar">${ic('x')}</button></div>
+    <form id="fN"><div class="field"><label class="f">Cliente</label><select class="inp" name="cli" required>${opt(api.clientes().map(c=>[c.id,c.nome]),pre.cli)}</select></div>
+    <div class="row2"><div class="field"><label class="f">Grupo</label><select class="inp" name="grupo" id="gSel">${opt(Object.entries(GRUPOS).map(([k,v])=>[k,k+' · '+v]),g)}</select></div>
+    <div class="field"><label class="f">Tipo de ação</label><select class="inp" name="tipo" id="tSel"></select></div></div>
+    <div class="row2"><div class="field"><label class="f">Fase</label><select class="inp" name="fase" id="fSel">${opt(Object.keys(FASES).map(f=>[f,f]),'Judicial')}</select></div>
+    <div class="field"><label class="f">Coluna</label><select class="inp" name="etapa" id="eSel"></select></div></div>
+    <div class="row2"><div class="field"><label class="f">Advogado responsável</label><select class="inp" name="resp">${peopleOpt('ana')}</select></div>
+    <div class="field"><label class="f">Nº do processo (CNJ)</label><input class="inp" name="cnj" placeholder="0000000-00.0000.0.00.0000"></div></div>
+    <div class="field"><label class="f">Pasta do processo</label><input class="inp" name="pasta" placeholder="BL 02 UNI 304"></div>
+    <div class="sugg" id="pSug"></div>
+    <div class="foot"><button type="button" class="btn" data-close2>Cancelar</button><button class="btn pri">Salvar processo</button></div></form>`}
+  if(kind==='tarefa'){h=`<div class="mh"><h3>Nova tarefa</h3><button class="icobtn" data-close aria-label="Fechar">${ic('x')}</button></div>
+    <form id="fN"><div class="field"><label class="f">Processo</label><select class="inp" name="proc" required>${opt(api.processos().map(p=>[p.id,cli(p.cli).nome+' · '+p.tipo]),pre.proc)}</select></div>
+    <div class="field"><label class="f">Tipo de tarefa (catálogo)</label><select class="inp" name="tipo" id="ttSel">${opt(Object.keys(TAREFAS).map(k=>[k,k]))}</select></div>
+    <div class="sugg" id="tSug"></div>
+    <div class="row2"><div class="field"><label class="f">Responsável</label><select class="inp" name="resp">${peopleOpt(ME in USERS&&!USERS[ME].master?ME:'ana')}</select></div>
+    <div class="field"><label class="f">Data da tarefa</label><input class="inp" type="date" name="data" value="${HOJE}" required></div></div>
+    <div class="row2"><div class="field"><label class="f">Prazo fatal</label><input class="inp" type="date" name="fatal"></div>
+    <div class="field"><label class="f">Hora (se for na agenda)</label><input class="inp" type="time" name="hora"></div></div>
+    <div class="field"><label class="chips"><label><input type="checkbox" name="agenda"><span>Lançar na agenda</span></label></label><div class="hint">Obrigatório para ligação, reunião, assembleia, audiência e aula (R-24).</div></div>
+    <div class="field"><label class="f">Comentário (objeto concreto da tarefa)</label><textarea class="inp" name="obs"></textarea></div>
+    <div class="foot"><button type="button" class="btn" data-close2>Cancelar</button><button class="btn pri">Lançar tarefa</button></div></form>`}
+  m.innerHTML=h;m.classList.add('open');$('#scrim').classList.add('open');$('#newMenu').classList.remove('open');
+  m.querySelector('[data-close]').addEventListener('click',closeAll);m.querySelector('[data-close2]').addEventListener('click',closeAll);
+  const f=$('#fN');
+  if(kind==='cliente'){let tp='PJ';$('#tpSeg').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{tp=b.dataset.tp;$('#tpSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#docL').textContent=tp==='PF'?'CPF':'CNPJ';f.doc.placeholder=tp==='PF'?'000.000.000-00':'00.000.000/0000-00'}));
+    f.addEventListener('submit',e=>{e.preventDefault();const c=api.addCliente({nome:f.nome.value.trim(),doc:f.doc.value.trim(),tp,contato:f.contato.value.trim(),tags:[...f.querySelectorAll('[name=tag]:checked')].map(x=>x.value)});
+      if(c.tags.includes('mensal'))api.addProcesso({cli:c.id,grupo:'E',tipo:'Atendimentos de assessoria mensal',fase:'Consultoria',etapa:'Atendimentos',resp:'controladoria',cnj:'—',pasta:''});
+      closeAll();toast('Cliente cadastrado'+(c.tags.includes('mensal')?' e card de atendimentos criado.':'.'));go('clientes')})}
+  if(kind==='processo'){const fill=()=>{$('#tSel').innerHTML=opt(TIPOS_ACAO[$('#gSel').value].map(x=>[x,x]));$('#eSel').innerHTML=opt(FASES[$('#fSel').value].map(x=>[x,x]));
+      const gr=$('#gSel').value,fa=$('#fSel').value;
+      const first={A:'[Processual] Elaboração de petição inicial ou Análise da defesa',B:'[Processual] Elaboração de petição inicial ou Análise da defesa',C:'[Cobrança de Cotas] Análise pré-jurídica',D:'[Trabalhista] Análise da defesa',E:'[Consultivo] tarefa de produção (5 du do recebimento completo)',F:'Rotinas do card interno'}[gr];
+      $('#pSug').innerHTML=`<b>Primeira tarefa sugerida:</b> ${esc(first)}<div class="hint">Quem recebe confere os documentos; faltando, lança a Cobrança de documentos do cliente (R-41).${fa==='Marketing'?' Lead entra em Marketing / Novo lead.':''}</div>`};
+    $('#gSel').addEventListener('change',()=>{const map={C:'Judicial',D:'Judicial',E:'Consultoria',F:'Administrativo'};if(map[$('#gSel').value])$('#fSel').value=map[$('#gSel').value];fill()});$('#fSel').addEventListener('change',fill);fill();
+    f.addEventListener('submit',e=>{e.preventDefault();const p=api.addProcesso({cli:f.cli.value,grupo:f.grupo.value,tipo:f.tipo.value,fase:f.fase.value,etapa:f.etapa.value,resp:f.resp.value,cnj:f.cnj.value||'—',pasta:f.pasta.value});
+      closeAll();toast('Processo cadastrado em '+p.fase+' / '+p.etapa+'.');PF=p.fase;openNew('tarefa',{proc:p.id})})}
+  if(kind==='tarefa'){const sug=()=>{const t=TAREFAS[$('#ttSel').value];$('#tSug').innerHTML=`<b>Prazo padrão:</b> ${esc(t.prazo)} · <b>ao concluir:</b> ${esc(t.prox)}<div class="hint">Card vai para: ${esc(t.col)}</div>`;
+      f.agenda.checked=/agenda/.test(t.prazo)};$('#ttSel').addEventListener('change',sug);sug();
+    f.addEventListener('submit',e=>{e.preventDefault();api.addTarefa({proc:f.proc.value,tipo:f.tipo.value,resp:f.resp.value,data:f.data.value,fatal:f.fatal.value,hora:f.hora.value,agenda:f.agenda.checked,obs:f.obs.value.trim()});
+      closeAll();toast('Tarefa lançada.');go(CUR)})}
+  setTimeout(()=>{const x=m.querySelector('input:not([type=checkbox]),select');x&&x.focus()},50);
+}
+$('#q').addEventListener('input',()=>{if(CUR==='clientes')vClientes()});
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){if(CUR!=='clientes')go('clientes');vClientes()}});
+
+/* =========================================================
+   11. SINCRONIZAÇÃO COM O ADVBOX (espelho diário às 19h)
+   ========================================================= */
+const SYNC_HORA=19;
+function ultimaSync(){if(window.ADVBOX_ESPELHO&&ADVBOX_ESPELHO.gerado_em)return new Date(ADVBOX_ESPELHO.gerado_em);const n=new Date(),d=new Date(n);d.setHours(SYNC_HORA,0,0,0);if(n<d)d.setDate(d.getDate()-1);return d}
+function proximaSync(){const d=ultimaSync();d.setDate(d.getDate()+1);return d}
+function fmtSync(d){const ontem=new Date(TODAY);ontem.setDate(ontem.getDate()-1);
+  const dia=iso(d)===HOJE?'hoje':iso(d)===iso(ontem)?'ontem':DOW[d.getDay()]+', '+fmt(iso(d));
+  const amanha=new Date(TODAY);amanha.setDate(amanha.getDate()+1);
+  return (iso(d)===iso(amanha)?'amanhã':dia)+' às '+pad(d.getHours())+'h'}
+function renderSync(){$('#sync').innerHTML=`<b><span class="dot"></span>Espelho do ADVBOX</b>Atualizado ${fmtSync(ultimaSync())}.<br>Próxima: ${fmtSync(proximaSync())}.`}
+
+/* =========================================================
+   12. RELATÓRIOS (prazos pendentes, por painel, para o cliente)
+   ========================================================= */
+const ETAPA_CLIENTE={'Aguardando escritório':'Em andamento no escritório','Em revisão':'Em revisão final no escritório','Aguardando cliente':'Aguardando documentos ou retorno de vocês',
+  'Aguardando pagamento':'Aguardando pagamento de custas','Aguardando terceiro ou tribunal':'Aguardando o Judiciário ou a outra parte','Aguardando terceiro':'Aguardando resposta de terceiro',
+  'Aguardando assinatura':'Aguardando assinatura','Atendimentos':'Assessoria mensal ativa','Acordo em cumprimento':'Acordo em cumprimento','Suspenso':'Processo suspenso',
+  'Voltou para a cobrança':'Em cobrança extrajudicial','Administrativo interno':'Interno','Concluído na fase':'Etapa concluída','Concluído':'Concluído'};
+let REP='prazos', REP_PER='5', REP_RESP='', REP_CLI='';
+function prazosPend(per,resp){const lim=per==='hoje'?HOJE:per==='todos'?'9999':addDU(+per);
+  return api.tarefas().filter(t=>!t.done&&(!resp||t.resp===resp)).map(t=>({t,ref:t.fatal||t.data})).filter(x=>x.ref<=lim).sort((a,b)=>a.ref<b.ref?-1:1)}
+function linhaPrazo({t,ref}){const p=proc(t.proc);return{Vencimento:fmt(ref)+'/'+ref.slice(0,4),Situacao:ref<HOJE?'Atrasado':ref===HOJE?'Hoje':'A vencer',Tipo:t.fatal?'Prazo fatal':'Tarefa',
+  Tarefa:t.tipo,Cliente:cli(p.cli).nome,Processo:p.cnj,Fase:p.fase+' / '+p.etapa,Responsavel:USERS[t.resp].nome,Comentario:t.obs||''}}
+function dadosRel(){
+  if(REP==='prazos'){const rows=prazosPend(REP_PER,REP_RESP).map(linhaPrazo);return{titulo:'Prazos pendentes',sub:perTxt()+(REP_RESP?' · '+USERS[REP_RESP].nome:' · toda a equipe'),grupos:[{nome:'',rows}]}}
+  if(REP==='painel'){const advs=Object.keys(USERS).filter(k=>USERS[k].adv&&(!REP_RESP||k===REP_RESP));
+    return{titulo:'Prazos pendentes por painel',sub:perTxt()+' · por advogado',grupos:advs.map(a=>({nome:USERS[a].nome+' · '+USERS[a].papel,rows:prazosPend(REP_PER,a).map(linhaPrazo).map(({Responsavel,...r})=>r)}))}}
+  const c=cli(REP_CLI),ps=api.processos().filter(p=>p.cli===REP_CLI&&p.fase!=='Arquivamento');
+  return{titulo:'Relatório de acompanhamento',sub:c.nome+' · posição em '+fmt(HOJE)+'/'+HOJE.slice(0,4),cliente:true,
+    grupos:ps.map(p=>({nome:p.tipo+(p.cnj&&p.cnj!=='—'?' · nº '+p.cnj:''),info:ETAPA_CLIENTE[p.etapa]||p.etapa,
+      rows:api.tarefas().filter(t=>t.proc===p.id&&!t.done).sort((a,b)=>a.data<b.data?-1:1).map(t=>({'Próxima providência':t.tipo.replace(/^\[[^\]]+\]\s*/,''),'Previsão':fmt(t.fatal||t.data)+'/'+(t.fatal||t.data).slice(0,4)}))}))}
+}
+function perTxt(){return{hoje:'Vencendo hoje e atrasados','5':'Próximos 5 dias úteis','30':'Próximos 30 dias úteis',todos:'Todos os pendentes'}[REP_PER]}
+function tabelaHTML(rows){if(!rows.length)return'<p class="muted" style="margin:6px 0 14px">Nada pendente neste filtro.</p>';const cols=Object.keys(rows[0]).filter(k=>k!=='Comentario');
+  return `<table><thead><tr>${cols.map(c=>`<th>${esc(c==='Responsavel'?'Responsável':c==='Situacao'?'Situação':c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr style="cursor:default">${cols.map(c=>`<td${c==='Situacao'&&r[c]!=='A vencer'?` style="color:var(--${r[c]==='Atrasado'?'warn':'err'});font-weight:600"`:''}>${esc(r[c])}</td>`).join('')}</tr>`).join('')}</tbody></table>`}
+
+function vRelatorios(){
+  if(!REP_CLI)REP_CLI=(api.clientes().find(c=>!c.tags.includes('interno')&&!c.tags.includes('lead'))||{}).id;
+  const D=dadosRel(),master=USERS[ME].master||USERS[ME].papel==='Controladoria';
+  const cards=[['prazos','alert','Prazos pendentes','Lista do escritório inteiro ou de uma pessoa, por período.'],['painel','users','Prazos por painel','O que está aberto no painel de cada advogado, separado por pessoa.'],['cliente','file','Para o cliente','Situação de cada processo em linguagem do cliente, sem nomes internos.']];
+  $('#view').innerHTML=`
+  <div class="ph"><div><div class="over">Relatórios</div><h2>Extração de relatórios</h2><p>Escolha o relatório, ajuste o filtro e exporte em PDF (impressão) ou planilha.</p></div></div>
+  <div class="grid g3" style="margin-bottom:16px">${cards.map(([k,i,t,d])=>`<div class="card rep ${REP===k?'on':''}" data-rep="${k}" style="cursor:pointer"><div class="ico">${ic(i)}</div><h3 style="margin:0">${t}</h3><p>${d}</p></div>`).join('')}</div>
+  <div class="card">
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;position:relative;z-index:1">
+      ${REP!=='cliente'?`<div><label class="f">Período</label><div class="seg">${[['hoje','Hoje'],['5','5 du'],['30','30 du'],['todos','Todos']].map(([k,l])=>`<button class="${REP_PER===k?'on':''}" data-per="${k}">${l}</button>`).join('')}</div></div>
+      ${master?`<div style="min-width:220px"><label class="f">${REP==='painel'?'Advogado':'Responsável'}</label><select class="inp" id="repResp"><option value="">${REP==='painel'?'Todos os advogados':'Toda a equipe'}</option>${Object.keys(USERS).filter(k=>!USERS[k].master&&(REP!=='painel'||USERS[k].adv)).map(k=>`<option value="${k}" ${REP_RESP===k?'selected':''}>${esc(USERS[k].nome)}</option>`).join('')}</select></div>`:''}`
+      :`<div style="min-width:320px"><label class="f">Cliente</label><select class="inp" id="repCli">${api.clientes().filter(c=>!c.tags.includes('interno')).map(c=>`<option value="${c.id}" ${REP_CLI===c.id?'selected':''}>${esc(c.nome)}</option>`).join('')}</select></div>`}
+      <span style="flex:1"></span>
+      <button class="btn" id="repCsv">${ic('sheet')}Planilha</button>
+      <button class="btn pri solid" id="repPdf">${ic('print')}Imprimir ou PDF</button>
+    </div>
+    <div style="position:relative;z-index:1"><div class="over" style="margin-bottom:4px">Prévia</div><h3 style="margin:0 0 2px">${esc(D.titulo)}</h3><p class="muted" style="margin:0 0 14px">${esc(D.sub)}</p>
+    ${D.grupos.length?D.grupos.map(g=>`${g.nome?`<div style="font-weight:600;margin:16px 0 6px">${esc(g.nome)}${g.info?` <span class="tag blue" style="margin-left:6px">${esc(g.info)}</span>`:''}</div>`:''}${tabelaHTML(g.rows)}`).join(''):'<p class="muted">Nenhum processo ativo para este cliente.</p>'}</div>
+  </div>`;
+  if(!master&&REP!=='cliente')REP_RESP=who();
+  $('#view').querySelectorAll('[data-rep]').forEach(b=>b.addEventListener('click',()=>{REP=b.dataset.rep;if(REP==='painel'&&REP_RESP&&!USERS[REP_RESP].adv)REP_RESP='';vRelatorios();anim()}));
+  $('#view').querySelectorAll('[data-per]').forEach(b=>b.addEventListener('click',()=>{REP_PER=b.dataset.per;vRelatorios()}));
+  const rr=$('#repResp');rr&&rr.addEventListener('change',()=>{REP_RESP=rr.value;vRelatorios()});
+  const rc=$('#repCli');rc&&rc.addEventListener('change',()=>{REP_CLI=rc.value;vRelatorios()});
+  $('#repCsv').addEventListener('click',exportCSV);$('#repPdf').addEventListener('click',exportPDF);
+}
+function exportCSV(){const D=dadosRel();const lines=[];
+  D.grupos.forEach(g=>g.rows.forEach(r=>{const o=D.cliente?{Processo:g.nome,Situação:g.info,...r}:REP==='painel'?{Advogado:g.nome,...r}:r;lines.push(o)}));
+  if(!lines.length){toast('Nada para exportar neste filtro.');return}
+  const cols=Object.keys(lines[0]),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const csv='\ufeff'+[cols.map(q).join(';'),...lines.map(l=>cols.map(c=>q(l[c])).join(';'))].join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download=(D.titulo+' '+HOJE).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,'-').toLowerCase()+'.csv';a.click();toast('Planilha gerada.')}
+function exportPDF(){const D=dadosRel();const w=window.open('','_blank');if(!w){toast('Permita pop-ups para imprimir.');return}
+  const tb=rows=>!rows.length?'<p class="m">Nada pendente.</p>':`<table><thead><tr>${Object.keys(rows[0]).map(c=>`<th>${esc(c==='Responsavel'?'Responsável':c==='Situacao'?'Situação':c==='Comentario'?'Comentário':c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${Object.values(r).map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(D.titulo)}</title><style>
+  @page{size:A4 ${D.cliente?'portrait':'landscape'};margin:16mm}body{font:11pt/1.45 'Segoe UI',Arial,sans-serif;color:#111;margin:0}
+  header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #B8922A;padding-bottom:10px;margin-bottom:18px}
+  .mk{font:600 15pt 'Segoe UI',Arial;letter-spacing:.02em}.mk small{display:block;font:400 9pt Arial;color:#666;letter-spacing:.18em;text-transform:uppercase}
+  h1{font:600 16pt 'Segoe UI',Arial;margin:0}.m{color:#555;margin:2px 0 14px}h2{font:600 11.5pt 'Segoe UI',Arial;margin:18px 0 6px}
+  .st{font:400 9.5pt Arial;color:#7A5C12;border:1px solid #D9C28A;border-radius:10px;padding:1px 8px;margin-left:6px}
+  table{width:100%;border-collapse:collapse;font-size:9.5pt}th{text-align:left;font-size:8pt;letter-spacing:.1em;text-transform:uppercase;color:#555;border-bottom:1px solid #999;padding:5px 6px}
+  td{border-bottom:1px solid #ddd;padding:5px 6px;vertical-align:top}tr{page-break-inside:avoid}footer{margin-top:24px;color:#777;font-size:8.5pt}</style></head><body>
+  <header><div class="mk">Panini &amp; Kerschner<small>Advogados</small></div><div style="text-align:right;font-size:9pt;color:#555">Emitido em ${fmt(HOJE)}/${HOJE.slice(0,4)}<br>Base: espelho do ADVBOX de ${fmtSync(ultimaSync())}</div></header>
+  <h1>${esc(D.titulo)}</h1><p class="m">${esc(D.sub)}</p>
+  ${D.grupos.map(g=>`${g.nome?`<h2>${esc(g.nome)}${g.info?`<span class="st">${esc(g.info)}</span>`:''}</h2>`:''}${tb(g.rows)}`).join('')||'<p class="m">Nenhum processo ativo.</p>'}
+  <footer>${D.cliente?'Relatório de acompanhamento preparado pelo escritório. Dúvidas: fale com a nossa controladoria.':'Uso interno.'}</footer>
+  <script>onload=()=>setTimeout(()=>print(),200)<\/script></body></html>`);w.document.close()}
+
+/* =========================================================
+   10. INÍCIO
+   ========================================================= */
+api.load();
+const saved=sessionStorage.getItem('pk_me');if(saved&&USERS[saved])login(saved);
+window.pkReset=()=>{api.reset();location.reload()}; // console: pkReset() volta aos dados de exemplo
+</script>
+</body>
+</html>
