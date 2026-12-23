@@ -75,22 +75,27 @@ class AdvboxBackend:
     # ---------- transporte ----------
     def request(self, method: str, path: str, params: dict | None = None, body: dict | None = None) -> Any:
         url = self.base + path
+        leitura = method.upper() == "GET"
         for n in range(self.retries):
             try:
                 r = self.s.request(method, url, params=clean(params or {}), json=body, timeout=60)
             except requests.RequestException as e:
-                if n < self.retries - 1:
+                # Gravação não se repete sozinha: o ADVBOX pode ter gravado antes de a conexão cair.
+                if leitura and n < self.retries - 1:
                     time.sleep(3 * (n + 1))
                     continue
-                raise AdvboxError(f"Sem conexão com o ADVBOX ({path}): {e}") from e
-            if r.status_code in (429, 500, 502, 503, 504) and n < self.retries - 1:
+                raise AdvboxError(f"Sem conexão com o ADVBOX ({path}): {e}"
+                                  + ("" if leitura else ". Confira no ADVBOX se gravou antes de tentar de novo.")) from e
+            # 429 = recusado antes de processar: pode repetir. 5xx só em leitura.
+            if (r.status_code == 429 or (leitura and r.status_code >= 500)) and n < self.retries - 1:
                 espera = str(r.headers.get("Retry-After", "")) if hasattr(r, "headers") else ""
                 time.sleep(min(int(espera) + 1, 90) if espera.isdigit() else 3 * (n + 1))
                 continue
             if r.status_code in (401, 403):
                 raise AdvboxError(f"ADVBOX recusou ({r.status_code}): token inválido ou IP deste computador não liberado.")
             if r.status_code >= 400:
-                raise AdvboxError(f"{method} {path} -> HTTP {r.status_code}: {r.text[:300]}")
+                aviso = "" if leitura or r.status_code < 500 else " Confira no ADVBOX se gravou antes de tentar de novo."
+                raise AdvboxError(f"{method} {path} -> HTTP {r.status_code}: {r.text[:300]}{aviso}")
             return r.json() if r.content else None
         raise AdvboxError(f"{method} {path}: sem resposta")
 

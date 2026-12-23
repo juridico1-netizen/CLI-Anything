@@ -134,3 +134,23 @@ def test_ponte_grava_tarefa_e_registra(tmp_path):
     linhas = [json.loads(l) for l in log.read_text(encoding="utf-8").splitlines()]
     assert [l["acao"] for l in linhas] == ["tarefa", "mover"] and linhas[0]["usuario"] == "u1"
     srv.shutdown()
+
+
+def test_write_is_not_retried_on_5xx_or_drop():
+    calls = []
+    def h(p, j):
+        calls.append(1)
+        return FakeResp(502, {})
+    s = FakeSession({("POST", "/posts"): h})
+    b = ab.AdvboxBackend("tok", ab.DEFAULT_URL, session=s, retries=4)
+    with pytest.raises(ab.AdvboxError, match="Confira no ADVBOX"):
+        b.create_task(**{"from": 1})
+    assert len(calls) == 1
+
+
+def test_read_is_retried_on_5xx(monkeypatch):
+    monkeypatch.setattr(ab.time, "sleep", lambda *_: None)
+    seq = [FakeResp(502, {}), FakeResp(200, {"users": []})]
+    s = FakeSession({("GET", "/settings"): lambda p, j: seq.pop(0)})
+    b = ab.AdvboxBackend("tok", ab.DEFAULT_URL, session=s, retries=4)
+    assert b.settings() == {"users": []}
