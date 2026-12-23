@@ -1,0 +1,546 @@
+{
+ "_leia": "O que lançar em cada providência. Origem: Manual de execução das tarefas no ADVBOX, Versão 3 (28/10/2026), seções 7.1 (cível e cobrança) e 8.3 (trabalhista); no trabalhista, o Procedimento de delegação de tarefas (e-mail de 11/11/2026) prevalece onde difere; colunas pela regra geral de 23/12/2026 (vez do escritório, Aguardando escritório; do juiz ou da outra parte, Aguardando terceiro ou tribunal; do cliente, inclusive pagamento, Aguardando cliente). Cada POP novo muda ou acrescenta uma providência, com a fonte indicada. Depois de editar, rode: cli-anything-advbox prazos regras",
+ "versao": "Manual V3 (28/10/2026), delegação trabalhista (11/11/2026) e regra de colunas (23/12/2026)",
+ "providencias": {
+  "manifestacao": {
+   "nome": "Manifestar sobre ato do processo",
+   "quando": "O juiz manda a parte se manifestar sobre documento, laudo, proposta, petição da outra parte ou outro ato. Réplica também.",
+   "fonte": "Manual V3, 7.1; delegação trabalhista de 11/11/2026",
+   "coluna": "Aguardando escritório",
+   "tarefas": {
+    "civel": [
+     {
+      "tarefa": "[Processual] Elaboração de manifestação",
+      "vencimento": {
+       "antes_do_fatal": 5,
+       "sem_prazo": 3
+      },
+      "fatal": true
+     }
+    ],
+    "trabalhista": [
+     {
+      "tarefa": "[Trabalhista] Elaboração de manifestação",
+      "vencimento": {
+       "antes_do_fatal": 4,
+       "sem_prazo": 3
+      },
+      "fatal": true
+     },
+     {
+      "tarefa": "[Trabalhista] Verificar necessidade | Opor embargos de declaração",
+      "vencimento": {
+       "dias_uteis": 1
+      },
+      "fatal": true,
+      "prazo_legal": "embargos",
+      "prazo_proprio": true
+     }
+    ]
+   }
+  },
+  "peticao": {
+   "nome": "Cumprir determinação",
+   "quando": "O despacho determina providência que não é resposta a ato da outra parte: emendar a inicial, indicar endereço, juntar documento, dar prosseguimento.",
+   "fonte": "Manual V3, 7.1",
+   "coluna": "Aguardando escritório",
+   "tarefas": {
+    "civel": [
+     {
+      "tarefa": "[Processual] Elaboração de petição",
+      "vencimento": {
+       "antes_do_fatal": 5,
+       "sem_prazo": 3
+      },
+      "fatal": true
+     }
+    ],
+    "trabalhista": [
+     {
+      "tarefa": "[Trabalhista] Elaboração de manifestação",
+      "vencimento": {
+       "antes_do_fatal": 4,
+       "sem_prazo": 3
+      },
+      "fatal": true
+     }
+    ]
+   }
+  },
+  "decisao": {
+   "nome": "Decisão, sentença ou acórdão",
+   "quando": "Toda intimação de decisão. Marque desfavoravel quando prejudica o cliente e cabe recurso, monocratica quando é do relator, execucao quando o processo trabalhista está em execução.",
+   "fonte": "Manual V3, 7.1; delegação trabalhista de 11/11/2026",
+   "coluna": "Aguardando escritório",
+   "tarefas": {
+    "civel": [
+     {
+      "tarefa": "[Processual] Verificar necessidade | Opor embargos de declaração",
+      "vencimento": {
+       "dias_uteis": 1
+      },
+      "fatal": true,
+      "prazo_legal": "embargos"
+     },
+     {
+      "tarefa": "[Processual] Comunicação de decisão ao cliente",
+      "vencimento": {
+       "dias_uteis": 2
+      }
+     },
+     {
+      "tarefa": "[Processual] Verificar necessidade | Recurso",
+      "vencimento": {
+       "dias_uteis": 1
+      },
+      "fatal": true,
+      "prazo_legal": "recurso",
+      "se": "desfavoravel",
+      "se_nao": "monocratica"
+     },
+     {
+      "tarefa": "[Processual] Verificar necessidade | Interpor agravo interno",
+      "vencimento": {
+       "dias_uteis": 1
+      },
+      "fatal": true,
+      "prazo_legal": "agravo_interno",
+      "se": "monocratica"
+     }
+    ],
+    "trabalhista": [
+     {
+      "tarefa": "[Trabalhista] Verificar necessidade | Opor embargos de declaração",
+      "vencimento": {
+       "dias_uteis": 1
+      },
+      "fatal": true,
+      "prazo_legal": "embargos",
+      "se_nao": "execucao"
+     },
+     {
+      "tarefa": "[Trabalhista] Verificação de agravo de petição",
+      "vencimento": {
+       "dias_uteis": 1
+      },
+      "fatal": true,
+      "prazo_legal": "recurso",
+      "se": "execucao"
+     },
+     {
+      "tarefa": "[Trabalhista] Comunicação de decisão ao cliente",
+      "vencimento": {
+       "dias_uteis": 2
+      }
+     },
+     {
+      "tarefa": "[Trabalhista] Verificar necessidade | Recurso",
+      "vencimento": {
+       "dias_uteis": 1
+      },
+      "fatal": true,
+      "prazo_legal": "recurso",
+      "se": "desfavoravel",
+      "se_nao": [
+       "monocratica",
+       "execucao"
+      ]
+     },
+     {
+      "tarefa": "[Trabalhista] Verificar necessidade | Interpor agravo interno",
+      "vencimento": {
+       "dias_uteis": 1
+      },
+      "fatal": true,
+      "prazo_legal": "agravo_interno",
+      "se": "monocratica"
+     }
+    ]
+   }
+  },
+  "contrarrazoes": {
+   "nome": "Responder a recurso",
+   "quando": "O escritório é intimado para responder a recurso da outra parte.",
+   "fonte": "Manual V3, 7.1 e 8.3",
+   "coluna": "Aguardando escritório",
+   "tarefas": {
+    "civel": [
+     {
+      "tarefa": "[Processual] Elaboração de contrarrazões",
+      "vencimento": {
+       "antes_do_fatal": 5
+      },
+      "fatal": true,
+      "prazo_legal": "contrarrazoes"
+     }
+    ],
+    "trabalhista": [
+     {
+      "tarefa": "[Processual] Elaboração de contrarrazões",
+      "vencimento": {
+       "antes_do_fatal": 5
+      },
+      "fatal": true,
+      "prazo_legal": "contrarrazoes"
+     }
+    ]
+   }
+  },
+  "audiencia": {
+   "nome": "Audiência designada",
+   "quando": "Designação ou redesignação de audiência. Exige data e hora.",
+   "fonte": "Manual V3, 7.1 e 8.3",
+   "coluna": "Aguardando terceiro ou tribunal",
+   "exige_evento": true,
+   "tarefas": {
+    "civel": [
+     {
+      "tarefa": "[Processual] Audiência",
+      "vencimento": {
+       "antes_do_evento": 0
+      },
+      "agenda": true
+     },
+     {
+      "tarefa": "[Processual] Preparação de audiência",
+      "vencimento": {
+       "antes_do_evento": 3
+      }
+     }
+    ],
+    "trabalhista": [
+     {
+      "tarefa": "[Trabalhista] Audiência",
+      "vencimento": {
+       "antes_do_evento": 0
+      },
+      "agenda": true
+     },
+     {
+      "tarefa": "[Trabalhista] Preparação de audiência",
+      "vencimento": {
+       "antes_do_evento": 5
+      }
+     },
+     {
+      "tarefa": "[Trabalhista] Preparação do preposto",
+      "vencimento": {
+       "antes_do_evento": 5
+      }
+     }
+    ]
+   }
+  },
+  "calculos_apresentar": {
+   "nome": "Apresentar cálculos",
+   "quando": "O juiz manda o escritório apresentar cálculos.",
+   "fonte": "Manual V3, 7.1 e 8.3",
+   "coluna": "Aguardando escritório",
+   "tarefas": {
+    "civel": [
+     {
+      "tarefa": "[Processual] Apresentação de cálculos",
+      "vencimento": {
+       "antes_do_fatal": 5,
+       "sem_prazo": 3
+      },
+      "fatal": true
+     }
+    ],
+    "trabalhista": [
+     {
+      "tarefa": "[Trabalhista] Solicitação de cálculo",
+      "vencimento": {
+       "dias_uteis": 1
+      }
+     },
+     {
+      "tarefa": "[Trabalhista] Apresentação de cálculos",
+      "vencimento": {
+       "antes_do_fatal": 4,
+       "sem_prazo": 3
+      },
+      "fatal": true
+     }
+    ]
+   }
+  },
+  "calculos_impugnar": {
+   "nome": "Falar sobre cálculos",
+   "quando": "Manifestação sobre cálculos da outra parte, do contador ou do perito.",
+   "fonte": "Manual V3, 7.1 e 8.3",
+   "coluna": "Aguardando escritório",
+   "tarefas": {
+    "civel": [
+     {
+      "tarefa": "[Processual] Impugnação de cálculos",
+      "vencimento": {
+       "antes_do_fatal": 5,
+       "sem_prazo": 3
+      },
+      "fatal": true
+     }
+    ],
+    "trabalhista": [
+     {
+      "tarefa": "[Trabalhista] Solicitação de cálculo",
+      "vencimento": {
+       "dias_uteis": 1
+      }
+     },
+     {
+      "tarefa": "[Trabalhista] Impugnação de cálculos",
+      "vencimento": {
+       "antes_do_fatal": 4,
+       "sem_prazo": 3
+      },
+      "fatal": true
+     }
+    ]
+   }
+  },
+  "custas": {
+   "nome": "Recolher custas, preparo ou depósito",
+   "quando": "A intimação manda recolher custas, preparo, depósito recursal ou outra despesa.",
+   "fonte": "Manual V3, 7.1, 8.3 e 9",
+   "coluna": "Aguardando escritório",
+   "tarefas": {
+    "civel": [
+     {
+      "tarefa": "[Custas] Emissão e envio de guia",
+      "vencimento": {
+       "dias_uteis": 1
+      },
+      "fatal": true,
+      "quem": "controladoria"
+     }
+    ],
+    "trabalhista": [
+     {
+      "tarefa": "[Custas] Emissão e envio de guia",
+      "vencimento": {
+       "dias_uteis": 1
+      },
+      "fatal": true,
+      "quem": "controladoria"
+     }
+    ]
+   }
+  },
+  "pauta": {
+   "nome": "Pauta de julgamento",
+   "quando": "O processo foi incluído em pauta. Exige data e hora da sessão.",
+   "fonte": "Manual V3, 7.1 e 8.3",
+   "coluna": "Aguardando terceiro ou tribunal",
+   "exige_evento": true,
+   "tarefas": {
+    "civel": [
+     {
+      "tarefa": "[Processual] Sessão de julgamento",
+      "vencimento": {
+       "antes_do_evento": 0
+      },
+      "agenda": true
+     },
+     {
+      "tarefa": "[Processual] Verificar necessidade | Apresentar memoriais",
+      "vencimento": {
+       "dias_uteis": 1
+      }
+     },
+     {
+      "tarefa": "[Processual] Verificar necessidade | Sustentar oralmente",
+      "vencimento": {
+       "dias_uteis": 1
+      }
+     }
+    ],
+    "trabalhista": [
+     {
+      "tarefa": "[Trabalhista] Sessão de julgamento",
+      "vencimento": {
+       "antes_do_evento": 0
+      },
+      "agenda": true
+     },
+     {
+      "tarefa": "[Trabalhista] Verificar necessidade | Apresentar memoriais",
+      "vencimento": {
+       "dias_uteis": 1
+      }
+     },
+     {
+      "tarefa": "[Trabalhista] Verificar necessidade | Sustentar oralmente",
+      "vencimento": {
+       "dias_uteis": 1
+      }
+     }
+    ]
+   }
+  },
+  "ciencia": {
+   "nome": "Só ciência",
+   "quando": "A intimação pede apenas ciência, sem providência.",
+   "fonte": "Manual V3, 7.1 e 8.3",
+   "coluna": "Aguardando escritório",
+   "tarefas": {
+    "civel": [
+     {
+      "tarefa": "[Processual] Ciência com renúncia",
+      "vencimento": {
+       "dias_uteis": 1
+      },
+      "fatal": true
+     }
+    ],
+    "trabalhista": [
+     {
+      "tarefa": "[Trabalhista] Ciência com renúncia",
+      "vencimento": {
+       "dias_uteis": 1
+      },
+      "fatal": true
+     }
+    ]
+   }
+  },
+  "prazo_adverso": {
+   "nome": "Prazo da outra parte",
+   "quando": "A intimação abre prazo para a outra parte. O prazo informado é o dela.",
+   "fonte": "Manual V3, 7.1 e 8.3",
+   "coluna": "Aguardando terceiro ou tribunal",
+   "tarefas": {
+    "civel": [
+     {
+      "tarefa": "[Processual] Verificar retorno adverso",
+      "vencimento": {
+       "antes_do_fatal": 0
+      },
+      "fatal": true
+     }
+    ],
+    "trabalhista": [
+     {
+      "tarefa": "[Trabalhista] Verificar retorno adverso",
+      "vencimento": {
+       "antes_do_fatal": 0
+      },
+      "fatal": true
+     }
+    ]
+   }
+  },
+  "citacao": {
+   "nome": "Citação",
+   "quando": "O cliente foi citado e se abre prazo de defesa.",
+   "fonte": "Manual V3, 7.1; delegação trabalhista de 11/11/2026",
+   "coluna": "Aguardando escritório",
+   "tarefas": {
+    "civel": [
+     {
+      "tarefa": "[Processual] Análise da defesa",
+      "vencimento": {
+       "dias_uteis": 1
+      },
+      "fatal": true
+     }
+    ],
+    "trabalhista": [
+     {
+      "tarefa": "[Trabalhista] Análise da defesa",
+      "vencimento": {
+       "dias_uteis": 1
+      },
+      "fatal": true
+     },
+     {
+      "tarefa": "[Processual] Elaboração de defesa",
+      "vencimento": {
+       "antes_do_fatal": 5
+      },
+      "fatal": true
+     }
+    ]
+   },
+   "alerta": "Citação: confira a data em que o prazo de defesa começa a correr (audiência de conciliação, juntada do mandado ou do aviso de recebimento, confirmação no Domicílio Judicial). O agente não supõe essa data."
+  },
+  "nao_identificada": {
+   "nome": "Providência não identificada",
+   "quando": "Não dá para saber, pela leitura, o que a intimação exige.",
+   "fonte": "Manual V3, 7.1 e 8.3",
+   "coluna": null,
+   "tarefas": {
+    "civel": [],
+    "trabalhista": []
+   },
+   "alerta": "Consulte o advogado responsável antes de lançar e registre a orientação dele no andamento."
+  },
+  "nenhuma": {
+   "nome": "Sem providência",
+   "quando": "Intimação repetida, dirigida só a outra pessoa ou sem efeito para o cliente. Diga o motivo em duvida.",
+   "fonte": "",
+   "coluna": null,
+   "tarefas": {
+    "civel": [],
+    "trabalhista": []
+   }
+  }
+ },
+ "prazos_legais": {
+  "_leia": "Usados só quando a intimação não diz o prazo. A proposta sai com aviso para conferir.",
+  "civel": {
+   "embargos": [
+    5,
+    "CPC, art. 1.023"
+   ],
+   "recurso": [
+    15,
+    "CPC, art. 1.003, § 5º"
+   ],
+   "agravo_interno": [
+    15,
+    "CPC, art. 1.003, § 5º, e 1.021"
+   ],
+   "contrarrazoes": [
+    15,
+    "CPC, art. 1.003, § 5º"
+   ]
+  },
+  "juizado": {
+   "embargos": [
+    5,
+    "Lei 9.099/1995, art. 49"
+   ],
+   "recurso": [
+    10,
+    "Lei 9.099/1995, art. 42"
+   ],
+   "agravo_interno": [
+    15,
+    "CPC, art. 1.003, § 5º"
+   ],
+   "contrarrazoes": [
+    10,
+    "Lei 9.099/1995, art. 42, § 2º"
+   ]
+  },
+  "trabalhista": {
+   "embargos": [
+    5,
+    "CLT, art. 897-A"
+   ],
+   "recurso": [
+    8,
+    "CLT, arts. 893 a 897"
+   ],
+   "agravo_interno": [
+    8,
+    "Lei 5.584/1970, art. 6º"
+   ],
+   "contrarrazoes": [
+    8,
+    "CLT, art. 900"
+   ]
+  }
+ }
+}

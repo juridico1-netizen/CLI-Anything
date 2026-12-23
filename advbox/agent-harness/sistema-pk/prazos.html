@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="noite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prazos a conferir · Sistema PK</title>
+<!-- Conferência dos prazos propostos pelo agente. Abre da pasta, ao lado do sistema-pk.html; os dados vêm da ponte (rotas /prazos/...). -->
+<style>
+:root,[data-theme=noite]{color-scheme:dark;--bg:#050505;--glass:rgba(255,248,230,.045);--solid:#100E0B;--line:rgba(233,204,146,.13);--line2:rgba(233,204,146,.26);
+--ink:#F5F1E8;--ink2:#CFC6B2;--ink3:#A0967F;--acc:#D4AF37;--accT:#E9CC92;--accInk:#1A1405;--err:#FF8A80;--warn:#FFB36B;--ok:#7FD8A8;--blob:rgba(212,175,55,.16)}
+[data-theme=dia]{color-scheme:light;--bg:#EFEFED;--glass:rgba(255,255,255,.7);--solid:#fff;--line:rgba(0,0,0,.09);--line2:rgba(0,0,0,.2);
+--ink:#0A0A0A;--ink2:#363636;--ink3:#5C5C5C;--acc:#0A0A0A;--accT:#0A0A0A;--accInk:#fff;--err:#B3261E;--warn:#8F5200;--ok:#0F6B45;--blob:rgba(0,0,0,.07)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(60vw 50vh at 0 0,var(--blob),transparent 70%) fixed,var(--bg);color:var(--ink);font:14px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accT);outline-offset:2px}
+main{max-width:1080px;margin:0 auto;padding:28px 20px 80px}
+header{display:flex;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+h1{font-size:26px;line-height:1.2;margin:0;font-weight:600}
+header p{margin:4px 0 0;color:var(--ink2)}
+header .r{margin-left:auto;display:flex;gap:8px}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:18px;margin-bottom:18px;overflow:hidden}
+.top{padding:18px 20px 14px}
+.top h2{font-size:16px;margin:0;font-weight:600}
+.meta{color:var(--ink2);margin-top:3px}
+details{margin-top:10px}summary{cursor:pointer;color:var(--accT)}
+.texto{white-space:pre-wrap;max-height:300px;overflow:auto;background:var(--solid);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:8px}
+mark{background:var(--acc);color:var(--accInk);padding:0 2px;border-radius:3px}
+.avisos{margin:12px 0 0;padding:0 0 0 18px;color:var(--warn)}
+.prop{border-top:1px solid var(--line);padding:16px 20px}
+.prop h3{margin:0 0 2px;font-size:14.5px;font-weight:600}
+.grade{display:grid;grid-template-columns:150px 150px 100px minmax(180px,1fr);gap:10px;margin-top:10px}
+label{display:block;color:var(--ink2);font-size:12.5px}
+label.w{grid-column:1/-1}
+input,select,textarea{display:block;width:100%;margin-top:3px;background:var(--solid);border:1px solid var(--line2);border-radius:9px;padding:8px 10px;color:var(--ink)}
+input[type=checkbox]{display:inline;width:auto;margin:0 6px 0 0;vertical-align:-1px}
+textarea{resize:vertical;min-height:58px}
+.falta{border-color:var(--err)}
+.acoes{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.btn{border:1px solid var(--line2);background:transparent;border-radius:10px;padding:8px 14px;cursor:pointer}
+.btn:hover{border-color:var(--accT)}
+.btn.p{background:var(--acc);border-color:var(--acc);color:var(--accInk);font-weight:600}
+.btn:disabled{opacity:.5;cursor:default}
+.memo{color:var(--ink3);font-size:12.5px;margin-top:8px}
+.msg{color:var(--err)}.feito{color:var(--ok)}
+.vazio,.login{padding:34px 24px;max-width:420px;margin:12vh auto 0}
+.vazio{max-width:none;margin:0}
+.login h1{margin-bottom:6px}.login label{margin-top:12px}.login .btn{margin-top:16px;width:100%}
+dialog{background:var(--solid);color:var(--ink);border:1px solid var(--line2);border-radius:16px;padding:22px;max-width:440px;width:calc(100% - 32px)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog h2{margin:0 0 6px;font-size:17px}dialog .acoes{justify-content:flex-end}
+@media(max-width:720px){.grade{grid-template-columns:1fr 1fr}header .r{margin-left:0}}
+.ext{display:block;margin-top:4px;color:inherit;font-size:13px}
+</style>
+<script src="dados/ponte.js"></script>
+</head>
+<body>
+<main id="app"></main>
+<dialog id="dlg"></dialog>
+<script>
+const $=(s,r=document)=>r.querySelector(s);
+/* todo texto de fora entra por textContent */
+function el(tag,at={},...filhos){const e=document.createElement(tag);
+  for(const[k,v]of Object.entries(at)){if(v==null||v===false)continue;if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k in e&&k!=='list')e[k]=v;else e.setAttribute(k,v)}
+  e.append(...filhos.flat().filter(f=>f!=null&&f!==false));return e}
+const URL_PONTE=(window.PK_PONTE||{}).url||'http://127.0.0.1:8765';
+let token=null,estado=null;
+try{token=sessionStorage.getItem('pk_tok')}catch(e){}
+const br=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
+// O navegador mostra a data no idioma dele (07/01 pode aparecer como 01/07). A linha por extenso tira a dúvida.
+const extenso=v=>{const d=v?new Date(v+'T12:00:00'):null;return d&&!isNaN(d)?d.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'short',year:'numeric'}):'sem data'};
+const campoData=a=>{const x=el('small',{className:'ext'},extenso(a.value)),c=el('input',{type:'date',...a});c.addEventListener('input',()=>{x.textContent=extenso(c.value)});return[c,x]};
+async function chama(metodo,rota,corpo){
+  let r;try{r=await fetch(URL_PONTE+rota,{method:metodo,headers:{'Content-Type':'application/json',...(token?{'X-PK-Token':token}:{})},body:corpo?JSON.stringify(corpo):undefined})}
+  catch(e){throw Object.assign(new Error('Sem contato com a ponte. Ela só funciona no computador em que está instalada, com ele ligado.'),{rede:true})}
+  const d=await r.json().catch(()=>({erro:'resposta inesperada da ponte'}));
+  if(!r.ok)throw Object.assign(new Error(d.erro||'erro '+r.status),{status:r.status,repetida:d.repetida});
+  return d}
+function telaLogin(aviso){
+  const f=el('form',{className:'card login',onsubmit:async ev=>{ev.preventDefault();const b=$('button',f);b.disabled=true;
+      try{token=(await chama('POST','/entrar',{login:f.login.value.trim(),senha:f.senha.value})).token;try{sessionStorage.setItem('pk_tok',token)}catch(e){}await carrega()}
+      catch(e){$('.msg',f).textContent=e.message;b.disabled=false}}},
+    el('h1',{},'Prazos a conferir'),el('div',{className:'meta'},'Entre com o mesmo login do Sistema PK.'),
+    el('label',{},'Usuário',el('input',{name:'login',autocomplete:'username',required:true})),
+    el('label',{},'Senha',el('input',{name:'senha',type:'password',autocomplete:'current-password',required:true})),
+    el('button',{className:'btn p'},'Entrar'),el('p',{className:'msg',role:'alert'},aviso||''));
+  $('#app').replaceChildren(f);f.login.focus()}
+function pergunta(titulo,texto,{campo,ok}){return new Promise(res=>{const d=$('#dlg');let r=null;
+  const f=el('form',{method:'dialog',onsubmit:()=>{r=campo?f.v.value.trim():true}},el('h2',{},titulo),texto&&el('div',{className:'meta'},texto),
+    campo&&el('label',{},campo,el('input',{name:'v',required:true})),
+    el('div',{className:'acoes'},el('button',{type:'button',className:'btn',onclick:()=>d.close()},'Voltar'),el('button',{className:'btn p'},ok)));
+  d.replaceChildren(f);d.onclose=()=>res(r);d.showModal()})}
+function destaca(texto,trecho){const i=trecho?texto.indexOf(trecho):-1;return i<0?[texto]:[texto.slice(0,i),el('mark',{},trecho),texto.slice(i+trecho.length)]}
+const nomeDe=id=>(estado.usuarios.find(u=>u.id===id)||{}).nome;
+function proposta(p,g){
+  const faltam=new Set(p.falta),box=el('form',{className:'prop'});
+  if(p.status!=='proposta'){
+    const resolve=async gravou=>{try{await chama('POST','/prazos/conferido',{id:p.id,gravou});await carrega()}catch(e){alertaEm(box,e)}};
+    box.append(el('h3',{},p.tarefa),el('div',{className:'msg'},'A conexão caiu durante a gravação. Abra o processo no ADVBOX e veja se a tarefa está lá.'),
+      el('div',{className:'acoes'},el('button',{type:'button',className:'btn',onclick:()=>resolve(true)},'Está no ADVBOX'),el('button',{type:'button',className:'btn',onclick:()=>resolve(false)},'Não está, voltar para a fila')));
+    return box}
+  const descartar=el('button',{type:'button',className:'btn',onclick:async()=>{const m=await pergunta('Descartar proposta',p.tarefa||p.providencia_nome,{campo:'Motivo',ok:'Descartar'});
+    if(m)try{await chama('POST','/prazos/descartar',{id:p.id,motivo:m});await carrega()}catch(e){alertaEm(box,e)}}},'Descartar');
+  if(!p.tarefa){box.append(el('h3',{},p.providencia_nome),el('div',{className:'meta'},p.comentario),el('div',{className:'acoes'},descartar));return box}
+  const cls=n=>faltam.has(n)?'falta':'';
+  const sel=el('select',{name:'responsavel',className:cls('responsável')},el('option',{value:''},'Escolha'),...estado.usuarios.map(u=>el('option',{value:u.id,selected:u.id===p.responsavel},u.nome)));
+  const enviar=async repetida_ok=>{
+    const m={vencimento:box.vencimento.value,fatal:box.fatal.value,responsavel:+sel.value||null,comentario:box.comentario.value.trim()};if(box.hora)m.hora=box.hora.value;
+    const r=await chama('POST','/prazos/lancar',{id:p.id,mudancas:m,mover:!!(box.mover&&box.mover.checked),repetida_ok});
+    box.replaceChildren(el('h3',{},p.tarefa),el('div',{className:'feito',role:'status'},'Lançada no ADVBOX para '+nomeDe(m.responsavel)+', vencimento '+br(m.vencimento)+(m.fatal?', prazo fatal '+br(m.fatal):'')+'.'+(r.movido?' O card mudou de coluna.':'')),r.aviso?el('div',{className:'msg'},r.aviso):'');
+    p.feito=true;conta()};
+  box.append(...[el('h3',{},p.tarefa),
+    el('div',{className:'grade'},
+      el('label',{},'Vencimento',...campoData({name:'vencimento',value:p.vencimento||'',className:cls('vencimento')})),
+      el('label',{},'Prazo fatal',...campoData({name:'fatal',value:p.fatal||'',className:cls('prazo fatal')})),
+      p.agenda?el('label',{},'Hora',el('input',{type:'time',name:'hora',value:p.hora||'',className:cls('hora')})):el('span'),
+      el('label',{},'Responsável',sel),
+      el('label',{className:'w'},'Comentário',el('textarea',{name:'comentario',value:p.comentario||''}))),
+    p.alertas.length?el('ul',{className:'avisos'},p.bloqueios.concat(p.alertas).map(a=>el('li',{},a))):p.bloqueios.length?el('ul',{className:'avisos'},p.bloqueios.map(a=>el('li',{},a))):null,
+    p.memoria&&el('div',{className:'memo'},'Contagem: '+p.memoria),p.erro&&el('div',{className:'msg'},p.erro),
+    el('div',{className:'acoes'},el('button',{className:'btn p',disabled:!p.lawsuits_id||!p.tasks_id},'Lançar no ADVBOX'),descartar,
+      p.mover_nome&&el('label',{},el('input',{type:'checkbox',name:'mover',checked:true}),'Mover o card para '+p.mover_nome.charAt(0)+p.mover_nome.slice(1).toLowerCase()),
+      el('span',{className:'msg',role:'alert'}))].filter(Boolean));
+  // Mudou o prazo fatal: refaz o vencimento interno, a não ser que a pessoa já o tenha escolhido à mão.
+  if(p.antes_do_fatal!=null){let manual=false;box.vencimento.addEventListener('input',e=>{if(e.isTrusted)manual=true});
+    box.fatal.addEventListener('change',async()=>{const f=box.fatal.value;if(!f||manual)return;
+      try{const r=await chama('POST','/prazos/vencimento',{id:p.id,fatal:f});if(r.vencimento&&!manual&&box.fatal.value===f){box.vencimento.value=r.vencimento;box.vencimento.dispatchEvent(new Event('input'))}}catch(e){alertaEm(box,e)}})}
+  box.onsubmit=async ev=>{ev.preventDefault();const b=$('.btn.p',box);b.disabled=true;$('.acoes .msg',box).textContent='';
+    try{await enviar(false)}catch(e){
+      if(e.repetida&&await pergunta('Lançar mesmo assim?',e.message,{ok:'Lançar outra'})){try{await enviar(true);return}catch(e2){e=e2}}
+      if(e.repetida)e=null;
+      if(e)alertaEm(box,e);b.disabled=false}};
+  return box}
+function alertaEm(box,e){if(e.status===401){token=null;return telaLogin('Sua sessão terminou. Entre de novo.')}
+  if(e.status===502||/já foi tratada/.test(e.message)){carrega(e.message);return}
+  let m=$('.acoes .msg',box);if(!m){m=el('span',{className:'msg',role:'alert'});$('.acoes',box).append(m)}m.textContent=e.message}
+function grupo(g){const i=g.intimacao,pr=g.processos.length===1&&g.propostas.some(p=>p.lawsuits_id)?g.processos[0]:null;
+  const vincular=async id=>{try{await chama('POST','/prazos/vincular',{intimacao:i.id,lawsuits_id:+id});await carrega()}catch(e){carrega(e.message)}};
+  return el('section',{className:'card'},el('div',{className:'top'},
+    el('h2',{},pr?(pr.clientes.join(', ')||'Cliente não informado'):'Processo não vinculado ao ADVBOX'),
+    el('div',{className:'meta'},[i.processo,i.orgao,pr&&pr.responsavel&&'responsável '+pr.responsavel].filter(Boolean).join(' · ')),
+    el('div',{className:'meta'},(i.tipo_data==='disponibilizacao'?'Disponibilizada em ':'Recebida em ')+br(i.data)+' · confiança da leitura: '+({alta:'alta',media:'média',baixa:'baixa'}[g.confianca]||'')),
+    !pr&&g.propostas.some(p=>p.tarefa)&&(g.processos.length>1?el('div',{className:'acoes'},g.processos.map(x=>el('button',{className:'btn',onclick:()=>vincular(x.id)},(x.clientes[0]||x.id)+' · '+(x.fase||'')))):
+      el('div',{className:'acoes'},el('button',{className:'btn',onclick:async()=>{const c=await pergunta('Vincular ao processo','É o número que aparece no endereço da página do processo no ADVBOX.',{campo:'Código do processo',ok:'Vincular'});if(c)vincular(c)}},'Informar o processo'))),
+    el('details',{open:g.confianca!=='alta'},el('summary',{},'Texto da intimação'),el('div',{className:'texto'},destaca(i.texto,g.propostas[0].trecho)),
+      /^https:\/\//.test(i.link||'')&&el('a',{href:i.link,target:'_blank',rel:'noopener',style:'color:var(--accT)'},'Abrir no diário'))),
+    g.propostas.map(p=>proposta(p,g)))}
+function conta(){const n=estado.grupos.flatMap(g=>g.propostas).filter(p=>!p.feito).length;
+  $('#sub').textContent=(n?n+(n===1?' tarefa espera':' tarefas esperam')+' conferência.':'Tudo conferido.')+(estado.novas?' '+estado.novas+(estado.novas===1?' intimação ainda não foi lida':' intimações ainda não foram lidas')+' pelo agente.':'')}
+async function carrega(aviso){
+  try{estado=await chama('GET','/prazos/lista')}catch(e){if(e.status===401){token=null;return telaLogin('')}return telaLogin(e.message)}
+  const urg=g=>g.propostas.map(p=>p.fatal||p.vencimento||'0').sort()[0];
+  estado.grupos.sort((a,b)=>urg(a)<urg(b)?-1:1);
+  $('#app').replaceChildren(el('header',{},el('div',{},el('h1',{},'Prazos a conferir'),el('p',{id:'sub'})),
+    el('div',{className:'r'},el('button',{className:'btn',onclick:()=>carrega()},'Atualizar'),el('button',{className:'btn',onclick:tema},'Dia ou noite'))),
+    ...(aviso?[el('p',{className:'msg',role:'alert'},aviso)]:[]),
+    ...(estado.grupos.length?estado.grupos.map(grupo):[el('div',{className:'card vazio'},'Nenhuma proposta na fila. As novas aparecem aqui depois que o agente ler as intimações.')]));
+  conta()}
+function tema(){const d=document.documentElement;d.dataset.theme=d.dataset.theme==='noite'?'dia':'noite';try{localStorage.setItem('pk_tema',d.dataset.theme)}catch(e){}}
+try{document.documentElement.dataset.theme=localStorage.getItem('pk_tema')||'noite'}catch(e){}
+token?carrega():telaLogin('');
+</script>
+</body>
+</html>

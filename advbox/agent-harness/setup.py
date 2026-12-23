@@ -8,7 +8,7 @@ setup(
     long_description_content_type="text/markdown",
     packages=find_namespace_packages(include=["cli_anything.*"]),
     entry_points={"console_scripts": ["cli-anything-advbox=cli_anything.advbox.advbox_cli:main"]},
-    package_data={"cli_anything.advbox": ["skills/*.md"]},
+    package_data={"cli_anything.advbox": ["skills/*.md", "prazos/*.json", "prazos/*.md"]},
     install_requires=["click>=8.0", "requests>=2.25"],
     extras_require={"dev": ["pytest>=7.0"]},
     python_requires=">=3.10",

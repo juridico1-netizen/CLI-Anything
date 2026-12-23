@@ -17,6 +17,7 @@ Rotas (JSON):
   GET  /msg/ler?c=<id>&depois=<n>
   POST /msg/enviar               {c, texto}
   POST /msg/lido                 {c, ate}
+  GET  /prazos/lista, POST /prazos/{lancar,descartar,vincular,conferido,vencimento}: conferência dos prazos propostos (prazos/rotas.py)
 Header X-PK-Token: sessão aberta em /entrar. Identifica quem grava e quem escreve mensagem.
 Header X-PK-Chave: aceito só neste PC (127.0.0.1), para uso sem login; da rede, só com token.
 """
@@ -110,6 +111,11 @@ def criar_servidor(b: AdvboxBackend, host: str, porta: int, log: Path, chave: st
         with trava, open(log, "a", encoding="utf-8") as f:
             f.write(linha + "\n")
 
+    prazos = None
+    if sess:
+        from .prazos.rotas import Rotas
+        prazos = Rotas(b, Path(pasta_dados), Path(log).parent / "prazos.db", sess, registra)
+
     class H(BaseHTTPRequestHandler):
         server_version = "PontePK/0.1"
 
@@ -158,6 +164,8 @@ def criar_servidor(b: AdvboxBackend, host: str, porta: int, log: Path, chave: st
             u = urlparse(self.path)
             if u.path.rstrip("/") == "/saude":
                 return self._resp(200, {"ok": True, "ponte": "Sistema PK", "chave": bool(chave), "mensagens": bool(caixa)})
+            if u.path.startswith("/prazos/"):
+                return self._prazos("GET", u.path.rstrip("/"), {})
             if u.path.startswith("/msg/"):
                 if not self._origem_ok():
                     return self._resp(403, {"erro": "origem não permitida"})
@@ -173,6 +181,14 @@ def criar_servidor(b: AdvboxBackend, host: str, porta: int, log: Path, chave: st
                 except PermissionError as e:
                     return self._resp(403, {"erro": str(e)})
             self._resp(404, {"erro": "rota não existe"})
+
+        def _prazos(self, metodo, caminho, corpo):
+            if not self._origem_ok():
+                return self._resp(403, {"erro": "origem não permitida"})
+            s = self._sessao()
+            if not s or not prazos:
+                return self._resp(401, {"erro": "entre de novo no Sistema PK"})
+            return self._resp(*prazos.atende(metodo, caminho, corpo, s))
 
         def _sem_advbox(self, caminho, corpo):
             """Rotas que não falam com o ADVBOX: login e mensagens."""
@@ -209,6 +225,8 @@ def criar_servidor(b: AdvboxBackend, host: str, porta: int, log: Path, chave: st
                 return self._resp(400, {"erro": "JSON inválido"})
             if metodo == "POST" and (caminho == "/entrar" or caminho.startswith("/msg/")):
                 return self._sem_advbox(caminho, corpo)
+            if caminho.startswith("/prazos/"):
+                return self._prazos(metodo, caminho, corpo)
             s = self._sessao()
             if s:
                 usuario = s["nome"] + " (" + s["login"] + ")"

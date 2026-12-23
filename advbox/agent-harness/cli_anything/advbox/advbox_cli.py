@@ -469,6 +469,9 @@ def acessos_listar(pasta):
         ["login", "nome", "email", "master", "ativo"])
 
 
+from .prazos.comandos import registra as _registra_prazos  # noqa: E402
+_registra_prazos(cli, backend, out)
+
 
 @cli.command()
 def repl():
