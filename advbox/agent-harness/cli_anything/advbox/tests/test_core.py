@@ -54,10 +54,15 @@ def test_auth_header_and_settings():
 def test_pagination_stops_on_short_page():
     def h(p, _):
         off = p["offset"]
-        return FakeResp(200, {"data": [{"id": i} for i in range(off, min(off + 100, 250))]})
+        return FakeResp(200, {"totalCount": 2500, "data": [{"id": i} for i in range(off, min(off + 1000, 2500))]})
     b, s = make({("GET", "/customers"): h})
-    assert len(b.customers()) == 250
-    assert [c[2]["offset"] for c in s.calls] == [0, 100, 200]
+    assert len(b.customers()) == 2500
+    assert [c[2]["offset"] for c in s.calls] == [0, 1000, 2000]
+
+
+def test_no_x_agent_header():
+    b, s = make({})
+    assert "x-agent" not in s.headers
 
 
 def test_403_message_mentions_ip():

@@ -28,7 +28,7 @@ A API do ADVBOX só aceita chamadas de IPs liberados pelo suporte: rode no compu
 ## Espelho às 19h (Agendador de Tarefas)
 
 ```
-schtasks /Create /F /SC DAILY /ST 19:00 /TN "Espelho ADVBOX 19h" /TR "cli-anything-advbox mirror --out \"C:\SISTEMA PK\dados\""
+schtasks /Create /F /SC DAILY /ST 19:00 /TN "Espelho ADVBOX 19h" /TR "cli-anything-advbox mirror --out \"\\\\servidor\\pasta\\Sistema PK\\dados\""
 ```
 
 ## Testes

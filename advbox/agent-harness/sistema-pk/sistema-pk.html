@@ -457,6 +457,7 @@ const ROTINA = {
   bruno:[['08:30','Prazos fatais do dia'],['09:00','Análises pré-jurídicas recebidas do setor de cobrança'],['14:00','Petições iniciais e execuções de cotas'],['17:00','Concluir e lançar a próxima tarefa']],
   carla:[['08:30','Prazos fatais trabalhistas e audiências da semana'],['09:00','Análises de defesa e documentos do cliente'],['14:00','Defesas, manifestações e cálculos'],['17:00','Concluir e lançar a próxima tarefa']],
   comercial:[['09:00','Novos leads e contatos'],['10:30','Follow-ups do dia (recorrência a cada 3 du)'],['14:00','Propostas em elaboração e revisão interna de contratos'],['16:00','Cobrança de assinatura e documentos']],
+  padrao:[['08:30','Prazos fatais e tarefas do dia'],['09:00','Tarefas lançadas pela controladoria'],['14:00','Produção: elaborações, revisões e protocolos'],['17:00','Concluir o que foi feito e lançar a próxima tarefa']],
   master:[['08:30','Painel master: prazos do dia por advogado'],['09:00','Pendências e atrasos da equipe'],['16:00','Processos estagnados e sem tarefa']]
 };
 const pad=n=>String(n).padStart(2,'0');
@@ -519,8 +520,9 @@ function seed(){
 const KEY='pk_esboco_v1';
 const api={
   db:null,
-  load(){try{this.db=JSON.parse(localStorage.getItem(KEY))}catch(e){} if(!this.db)this.db=seed();},
-  save(){try{localStorage.setItem(KEY,JSON.stringify(this.db))}catch(e){}},
+  load(){if(window.ADVBOX_ESPELHO&&ADVBOX_ESPELHO.processos){this.db=adaptarEspelho(ADVBOX_ESPELHO);this.real=true;return}
+    try{this.db=JSON.parse(localStorage.getItem(KEY))}catch(e){} if(!this.db)this.db=seed();},
+  save(){if(this.real)return; /* com dados reais nada fica no navegador: a gravação no ADVBOX vem na próxima etapa */ try{localStorage.setItem(KEY,JSON.stringify(this.db))}catch(e){}},
   reset(){this.db=seed();this.save()},
   clientes(){return this.db.clientes},            // ADVBOX: GET clientes
   processos(){return this.db.processos},          // ADVBOX: GET processos (fase/etapa)
@@ -533,6 +535,64 @@ const api={
 };
 
 /* =========================================================
+   3b. ADAPTADOR DO ESPELHO REAL DO ADVBOX (dados/espelho.js)
+   Estrutura conferida em 23/12/2026: lawsuits{stages_id, stage, step, responsible_id,
+   customers[]}, posts{date, date_deadline, task, notes, lawsuits_id, users[{user_id, completed}]},
+   settings{users, stages{id, stage(etapa), step(fase)}, tasks, lawsuit_types}.
+   ========================================================= */
+const REAL=!!(window.ADVBOX_ESPELHO&&ADVBOX_ESPELHO.processos);
+const LOGIN={}; // login digitado -> chave do usuário
+const semAc=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const titulo=s=>String(s||'').toLowerCase().replace(/(^|[\s(/-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase()).replace(/\b(De|Da|Do|Das|Dos|E)\b/g,w=>w.toLowerCase());
+const frase=s=>{s=String(s||'').toLowerCase();return s.charAt(0).toUpperCase()+s.slice(1)};
+const nomeTarefa=s=>{const m=String(s||'').match(/^\s*\[([^\]]+)\]\s*(.*)$/);return m?'['+titulo(m[1])+'] '+frase(m[2]):frase(s)};
+function adaptarEspelho(E){
+  const S=E.settings||{};
+  /* usuários */
+  Object.keys(USERS).forEach(k=>{if(!USERS[k].master)delete USERS[k]});
+  const PAPEL={OWNER:'Sócio',ADMIN:'Administração',USER:'Equipe'};
+  (S.users||[]).filter(u=>!/suporte advbox/i.test(u.name)).forEach(u=>{
+    const nome=titulo(u.name),k='u'+u.id,p=nome.split(' ');
+    USERS[k]={nome,papel:PAPEL[u.role]||'Equipe',ini:(p[0][0]+(p.length>1?p[p.length-1][0]:'')).toUpperCase(),adv:true};
+    p.slice(1).filter(w=>!/^(de|da|do|das|dos|e)$/i.test(w)).forEach(w=>{const l=semAc(p[0]+'.'+w);LOGIN[l]=LOGIN[l]||k}); LOGIN[semAc(p[0])]=LOGIN[semAc(p[0])]||k;
+  });
+  const garanteUser=(id,nome)=>{const k=id?'u'+id:'u0';if(!USERS[k])USERS[k]={nome:nome?titulo(nome):'Responsável não identificado',papel:'Fora do cadastro de usuários',ini:'?'};return k};
+  /* fases e etapas: nomes do ADVBOX, na ordem do workflow aprovado */
+  const FASE={'MARKETING':'Marketing','NEGOCIAÇÃO':'Negociação','CONSULTORIA':'Consultoria','ADMINISTRATIVO':'Administrativo','JUDICIAL':'Judicial','RECURSAL':'Recursal','EXECUÇÃO/COBRANÇA':'Execução','EXECUÇÃO':'Execução','ARQUIVAMENTO':'Arquivamento'};
+  const canon={};Object.entries(FASES).forEach(([f,cols])=>canon[f]=cols.slice());
+  const etapaNome={};
+  Object.keys(FASES).forEach(f=>FASES[f]=[]);
+  (S.stages||[]).forEach(st=>{const f=FASE[String(st.step).toUpperCase()]||titulo(st.step);if(!FASES[f])FASES[f]=[];
+    const c=(canon[f]||[]).find(x=>semAc(x)===semAc(st.stage));const nome=c||frase(st.stage);etapaNome[st.id]=[f,nome];if(!FASES[f].includes(nome))FASES[f].push(nome)});
+  Object.keys(FASES).forEach(f=>{const ord=canon[f]||[];FASES[f].sort((a,b)=>{const ia=ord.indexOf(a),ib=ord.indexOf(b);return(ia<0?99:ia)-(ib<0?99:ib)})});
+  /* clientes */
+  const clientes=(E.clientes||[]).map(c=>{const doc=String(c.identification||c.document||'—');
+    return{id:'C'+c.id,nome:titulo(c.name),doc,tp:doc.replace(/\D/g,'').length>11?'PJ':'PF',contato:c.cellphone||c.phone||c.email||'',
+      tags:[...new Set((String(c.notes||'').match(/#[\p{L}_0-9]+/gu)||[]).map(t=>semAc(t.slice(1))))]}});
+  /* processos */
+  const processos=(E.processos||[]).map(l=>{const [f,et]=etapaNome[l.stages_id]||[FASE[String(l.step).toUpperCase()]||titulo(l.step),frase(l.stage)];
+    if(!FASES[f])FASES[f]=[];if(!FASES[f].includes(et))FASES[f].push(et);
+    const c0=(l.customers||[])[0]||{};
+    return{id:'L'+l.id,adv:l.id,cli:c0.customer_id?'C'+c0.customer_id:'C0',grupo:titulo(l.group||'—'),tipo:titulo(l.type||'—'),fase:f,etapa:et,
+      resp:garanteUser(l.responsible_id,l.responsible),cnj:l.process_number||'—',pasta:l.folder||'',dias:null}});
+  if(processos.some(p=>p.cli==='C0'))clientes.push({id:'C0',nome:'Sem cliente vinculado',doc:'—',tp:'PJ',contato:'',tags:[]});
+  /* tarefas: no ADVBOX a conclusão é por usuário; aqui vira uma linha por responsável ainda pendente */
+  const procIds=new Set(processos.map(p=>p.id)),tarefas=[];
+  const limpa=s=>String(s||'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
+  (E.tarefas||[]).forEach(t=>{const d=String(t.date||'');const data=d.slice(0,10),hora=d.slice(11,16);
+    let proc=t.lawsuits_id?'L'+t.lawsuits_id:'L0';if(!procIds.has(proc))proc='L0';
+    (t.users||[]).filter(u=>!u.completed).forEach(u=>tarefas.push({id:t.id+'-'+u.user_id,adv:t.id,proc,tipo:nomeTarefa(t.task||'Tarefa'),
+      resp:garanteUser(u.user_id,u.name),data:data||'',fatal:t.date_deadline||'',hora:hora&&hora!=='00:00'?hora:'',agenda:!!(hora&&hora!=='00:00'),
+      obs:limpa(t.notes).slice(0,240),done:false,semData:!data}))});
+  if(tarefas.some(t=>t.proc==='L0')){processos.push({id:'L0',cli:'C0',grupo:'—',tipo:'Tarefa sem processo',fase:'Administrativo',etapa:'Administrativo interno',resp:'u0',cnj:'—',pasta:'',dias:null});garanteUser(0)}
+  /* tipos de tarefa do catálogo real, com a sugestão do fluxo quando o nome bate */
+  const sug={};Object.entries(TAREFAS).forEach(([k,v])=>sug[semAc(k)]=v);
+  if((S.tasks||[]).length){Object.keys(TAREFAS).forEach(k=>delete TAREFAS[k]);
+    S.tasks.map(t=>[nomeTarefa(t.task),t]).sort((x,y)=>x[0].localeCompare(y[0],'pt')).forEach(([k,t])=>{TAREFAS[k]=Object.assign({prazo:'conforme o caso',prox:'quem conclui lança a próxima',col:'—'},sug[semAc(k)]||{},{id:t.id})})}
+  return{clientes,processos,tarefas};
+}
+
+/* =========================================================
    4. HELPERS
    ========================================================= */
 const $=s=>document.querySelector(s);
@@ -541,7 +601,7 @@ const cli=id=>api.clientes().find(c=>c.id===id)||{nome:'—'};
 const proc=id=>api.processos().find(p=>p.id===id)||{};
 const fmt=s=>{if(!s)return'';const [y,m,d]=s.split('-');return d+'/'+m};
 const DOW=['dom','seg','ter','qua','qui','sex','sáb'];
-const fmtLong=s=>{const d=new Date(s+'T00:00');return DOW[d.getDay()]+', '+fmt(s)};
+const fmtLong=s=>{if(!s)return'sem data';const d=new Date(s+'T00:00');return DOW[d.getDay()]+', '+fmt(s)};
 const I={
   home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/>',
   cal:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
@@ -563,9 +623,9 @@ const I={
   report:'<path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/>'
 };
 const ic=(n,st='')=>`<svg class="i" viewBox="0 0 24 24" ${st}>${I[n]}</svg>`;
-function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)}
+function toast(m){const t=$('#toast');if(api.real&&/movido|cadastrad|lançada|Concluída|concluída/.test(m))m+=' (só nesta tela: a gravação no ADVBOX vem na próxima etapa)';t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)}
 function estagnado(p){const lim=(ESTAGNADO[p.fase]||{})[p.etapa];return lim&&p.dias>=lim?lim:0}
-function status(t){if(t.done)return'done';const ref=t.fatal&&t.fatal<t.data?t.fatal:t.data;if(ref<HOJE)return'late';if(t.data===HOJE||t.fatal===HOJE)return'today';return'next'}
+function status(t){if(t.done)return'done';if(!t.data&&!t.fatal)return'nodate';const ref=t.fatal&&t.fatal<t.data?t.fatal:t.data;if(ref<HOJE)return'late';if(t.data===HOJE||t.fatal===HOJE)return'today';return'next'}
 function pfx(tipo){return esc(tipo).replace(/^(\[[^\]]+\])/,'<span class="pfx">$1</span>')}
 
 /* =========================================================
@@ -578,7 +638,7 @@ let PASS_OK=null;
 (async()=>{PASS_OK=await sha('pk2027')})();
 $('#fLogin').addEventListener('submit',async e=>{
   e.preventDefault();
-  const u=$('#lu').value.trim().toLowerCase(), h=await sha($('#lp').value);
+  let u=$('#lu').value.trim().toLowerCase(); u=LOGIN[semAc(u)]||u; const h=await sha($('#lp').value);
   if(!USERS[u]||h!==PASS_OK){$('#lerr').textContent='Usuário ou senha incorretos.';return}
   $('#lerr').textContent='';login(u);
 });
@@ -656,12 +716,12 @@ function vDia(){
   </div>
   <div class="grid g2">
     <div class="card"><h3>Hoje<span class="sp"></span><small>${late.length+today.length} tarefas</small></h3>
-      <ul class="tl" id="tlToday">${[...late,...today].map(t=>taskLi(t)).join('')||'<div class="empty">Nada para hoje.</div>'}</ul>
+      <ul class="tl" id="tlToday">${[...today,...late].slice(0,40).map(t=>taskLi(t)).join('')||'<div class="empty">Nada para hoje.</div>'}</ul>
       <h3 style="margin-top:22px">Próximos dias</h3>
       <ul class="tl" id="tlNext">${next.slice(0,6).map(t=>taskLi(t)).join('')||'<div class="empty">Sem tarefas futuras.</div>'}</ul></div>
     <div class="grid" style="align-content:start">
       <div class="card"><h3>${ic('cal')}Agenda de hoje</h3>${ev.length?`<ul class="tl">${ev.map(t=>`<li><div class="when" style="text-align:left;width:52px">${t.hora}</div><div class="t"><b>${pfx(t.tipo)}</b><div class="meta">${esc(cli(proc(t.proc).cli).nome)} · ${esc(t.obs)}</div></div></li>`).join('')}</ul>`:'<div class="empty">Nenhum compromisso com hora.</div>'}</div>
-      <div class="card routine"><h3>${ic('clock')}Rotina interna<span class="sp"></span><small>${esc(U.papel)}</small></h3><ul>${(ROTINA[u]||[]).map(([h,t])=>`<li><span class="h">${h}</span><span>${esc(t)}</span></li>`).join('')}</ul></div>
+      <div class="card routine"><h3>${ic('clock')}Rotina interna<span class="sp"></span><small>${esc(U.papel)}</small></h3><ul>${(ROTINA[u]||ROTINA.padrao).map(([h,t])=>`<li><span class="h">${h}</span><span>${esc(t)}</span></li>`).join('')}</ul></div>
       ${stag.length?`<div class="card"><h3>${ic('pause')}Parados além do limite</h3><ul class="tl">${stag.map(p=>`<li data-p="${p.id}" style="cursor:pointer"><div class="t"><b>${esc(cli(p.cli).nome)}</b><div class="meta">${esc(p.fase)} · ${esc(p.etapa)}</div></div><span class="tag amb">${p.dias} dias · limite ${estagnado(p)}</span></li>`).join('')}</ul></div>`:''}
     </div>
   </div>`;
@@ -687,22 +747,22 @@ function vMaster(){
     <div class="card kpi"><div class="lab">${ic('task')}Sem tarefa aberta</div><div class="v">${semTarefa.length}</div><div class="s">fora das colunas que podem ficar sem</div></div>
   </div>
   <div class="card" style="margin-bottom:16px"><h3>${ic('alert')}Prazos abertos para hoje, por advogado</h3>
-    <div class="grid g3">${advs.map(a=>{const ts=T.filter(t=>t.resp===a&&(t.fatal===HOJE||status(t)==='late'||t.data===HOJE));
+    <div class="grid g3">${advs.map(a=>[a,T.filter(t=>t.resp===a&&(t.fatal===HOJE||status(t)==='late'||t.data===HOJE))]).filter(([a,ts])=>ts.length||!api.real).sort((x,y)=>y[1].length-x[1].length).map(([a,ts])=>{
       return `<div class="sub">
         <div class="who" style="margin-bottom:8px"><div class="av">${USERS[a].ini}</div><div style="flex:1"><b>${esc(USERS[a].nome)}</b><span>${esc(USERS[a].papel)}</span></div>
         <button class="btn sm" data-as="${a}">${ic('eye')}Abrir painel</button></div>
-        ${ts.length?ts.map(t=>`<div style="padding:7px 0;border-top:1px solid var(--line);font-size:13px"><div>${pfx(t.tipo)}</div><div class="muted" style="font-size:12px">${esc(cli(proc(t.proc).cli).nome)} · ${t.fatal===HOJE?'<span style="color:var(--err)">fatal hoje</span>':status(t)==='late'?'<span style="color:var(--warn)">atrasada</span>':'para hoje'}${t.hora?' · '+t.hora:''}</div></div>`).join(''):'<div class="muted" style="font-size:13px;padding:6px 0">Sem prazo aberto hoje.</div>'}
+        ${ts.length?ts.slice(0,6).map(t=>`<div style="padding:7px 0;border-top:1px solid var(--line);font-size:13px"><div>${pfx(t.tipo)}</div><div class="muted" style="font-size:12px">${esc(cli(proc(t.proc).cli).nome)} · ${t.fatal===HOJE?'<span style="color:var(--err)">fatal hoje</span>':status(t)==='late'?'<span style="color:var(--warn)">atrasada</span>':'para hoje'}${t.hora?' · '+t.hora:''}</div></div>`).join(''):'<div class="muted" style="font-size:13px;padding:6px 0">Sem prazo aberto hoje.</div>'}${ts.length>6?`<div class="muted" style="font-size:12.5px;padding-top:6px">+ ${ts.length-6} no painel</div>`:''}
       </div>`}).join('')}</div></div>
   <div class="grid g2">
     <div class="card"><h3>${ic('users')}Equipe · o que cada um tem pendente</h3>
       <table><thead><tr><th>Pessoa</th><th class="n">Hoje</th><th class="n">Atrasadas</th><th class="n hide-m">5 du</th><th class="hide-m">Carga</th><th></th></tr></thead><tbody>
-      ${rows.map(r=>`<tr data-as="${r.k}"><td><div class="who"><div class="av">${USERS[r.k].ini}</div><div><b>${esc(USERS[r.k].nome)}</b><span>${esc(USERS[r.k].papel)}</span></div></div></td>
+      ${rows.sort((a,b)=>b.late-a.late||b.hoje-a.hoje).map(r=>`<tr data-as="${r.k}"><td><div class="who"><div class="av">${USERS[r.k].ini}</div><div><b>${esc(USERS[r.k].nome)}</b><span>${esc(USERS[r.k].papel)}</span></div></div></td>
         <td class="n">${r.hoje}</td><td class="n" style="${r.late?'color:var(--warn)':''}">${r.late}</td><td class="n hide-m">${r.sem}</td>
         <td class="hide-m"><div class="bar"><i class="${r.tot/max>.75?'hot':''}" style="width:${r.tot/max*100}%"></i></div></td><td style="color:var(--ink3)">${ic('arrow')}</td></tr>`).join('')}
       </tbody></table></div>
     <div class="grid" style="align-content:start">
       <div class="card"><h3>${ic('pause')}Processos estagnados</h3>${stag.length?`<ul class="tl">${stag.map(p=>`<li data-p="${p.id}" style="cursor:pointer"><div class="t"><b>${esc(cli(p.cli).nome)}</b><div class="meta">${esc(p.fase)} · ${esc(p.etapa)} · ${esc(USERS[p.resp].nome)}</div></div><span class="tag amb">${p.dias}d / ${estagnado(p)}d</span></li>`).join('')}</ul>`:'<div class="empty">Nenhum.</div>'}</div>
-      <div class="card"><h3>${ic('task')}Sem tarefa aberta</h3>${semTarefa.length?`<ul class="tl">${semTarefa.map(p=>`<li data-p="${p.id}" style="cursor:pointer"><div class="t"><b>${esc(cli(p.cli).nome)}</b><div class="meta">${esc(p.fase)} · ${esc(p.etapa)} · ${esc(USERS[p.resp].nome)}</div></div></li>`).join('')}</ul>`:'<div class="empty">Todos os processos têm próxima tarefa.</div>'}</div>
+      <div class="card"><h3>${ic('task')}Sem tarefa aberta</h3>${semTarefa.length?`<ul class="tl">${semTarefa.slice(0,25).map(p=>`<li data-p="${p.id}" style="cursor:pointer"><div class="t"><b>${esc(cli(p.cli).nome)}</b><div class="meta">${esc(p.fase)} · ${esc(p.etapa)} · ${esc(USERS[p.resp].nome)}</div></div></li>`).join('')}</ul>${semTarefa.length>25?`<p class="hint">+ ${semTarefa.length-25}. A conferência semanal da controladoria trata esta lista.</p>`:''}`:'<div class="empty">Todos os processos têm próxima tarefa.</div>'}</div>
     </div>
   </div>`;
   $('#goRep').addEventListener('click',()=>{REP='painel';go('relatorios')});
@@ -740,9 +800,9 @@ function vProcessos(){
     <div class="seg"><button class="${P_MINE?'':'on'}" data-m="0">Todos</button><button class="${P_MINE?'on':''}" data-m="1">Meus</button></div></div>
   <div class="seg" style="margin-bottom:16px">${Object.keys(FASES).map(f=>`<button class="${f===PF?'on':''}" data-f="${f}">${f} <span style="opacity:.7">${all.filter(p=>p.fase===f).length||''}</span></button>`).join('')}</div>
   <div class="board">${FASES[PF].map(col=>{const cs=ps.filter(p=>p.etapa===col);
-    return `<div class="col"><h4>${esc(col)}<span>${cs.length}</span></h4>${cs.map(p=>{const st=estagnado(p),open=api.tarefas().filter(t=>t.proc===p.id&&!t.done);
+    return `<div class="col"><h4>${esc(col)}<span>${cs.length}</span></h4>${cs.slice(0,60).map(p=>{const st=estagnado(p),open=api.tarefas().filter(t=>t.proc===p.id&&!t.done);
       return `<div class="kc" data-p="${p.id}"><b>${esc(cli(p.cli).nome)}</b><div class="m">${esc(p.tipo)} · grupo ${p.grupo}</div>
-      <div class="r">${st?`<span class="tag amb">${ic('pause')}${p.dias}d</span>`:`<span class="tag">${p.dias}d na coluna</span>`}${open.length?`<span class="tag blue">${open.length} tarefa${open.length>1?'s':''}</span>`:''}<div class="av" title="${esc(USERS[p.resp].nome)}">${USERS[p.resp].ini}</div></div></div>`}).join('')}</div>`}).join('')}</div>`;
+      <div class="r">${st?`<span class="tag amb">${ic('pause')}${p.dias}d</span>`:(p.dias==null?'':`<span class="tag">${p.dias}d na coluna</span>`)}${open.length?`<span class="tag blue">${open.length} tarefa${open.length>1?'s':''}</span>`:''}<div class="av" title="${esc(USERS[p.resp].nome)}">${USERS[p.resp].ini}</div></div></div>`}).join('')}${cs.length>60?`<div class="muted" style="font-size:12.5px;padding:4px 6px">+ ${cs.length-60} cards. Use a busca ou o filtro Meus.</div>`:''}</div>`}).join('')}</div>`;
   $('#view').querySelectorAll('[data-f]').forEach(b=>b.addEventListener('click',()=>{PF=b.dataset.f;vProcessos()}));
   $('#view').querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{P_MINE=b.dataset.m==='1';vProcessos()}));
   $('#view').querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>openProc(b.dataset.p)));
@@ -754,13 +814,13 @@ function vTarefas(){
   let T=api.tarefas().filter(t=>T_ALL||t.resp===u);
   T=TF==='abertas'?T.filter(t=>!t.done):TF==='concluidas'?T.filter(t=>t.done):T;
   T.sort((a,b)=>a.data<b.data?-1:1);
-  const g={late:[],today:[],next:[],done:[]};T.forEach(t=>g[status(t)].push(t));
-  const sec=(k,l)=>g[k].length?`<h3 style="margin-top:18px">${l}<span class="sp"></span><small>${g[k].length}</small></h3><ul class="tl">${g[k].map(t=>taskLi(t,T_ALL)).join('')}</ul>`:'';
+  const g={late:[],today:[],next:[],done:[],nodate:[]};T.forEach(t=>g[status(t)].push(t));
+  const sec=(k,l)=>g[k].length?`<h3 style="margin-top:18px">${l}<span class="sp"></span><small>${g[k].length}</small></h3><ul class="tl">${g[k].slice(0,150).map(t=>taskLi(t,T_ALL)).join('')}</ul>${g[k].length>150?`<p class="hint">+ ${g[k].length-150} tarefas. Use os relatórios para a lista completa.</p>`:''}`:'';
   $('#view').innerHTML=`
   <div class="ph"><div><div class="over">Tarefas</div><h2>${T_ALL?'Todas as tarefas':'Suas tarefas'}</h2><p>Quem conclui lança a próxima (R-19). Ao concluir, o sistema sugere a tarefa seguinte do fluxo.</p></div><div class="sp"></div>
   ${master||AS?`<div class="seg"><button class="${T_ALL?'':'on'}" data-a="0">${AS?'Desta pessoa':'Minhas'}</button><button class="${T_ALL?'on':''}" data-a="1">Equipe</button></div>`:''}
   <div class="seg">${[['abertas','Abertas'],['concluidas','Concluídas'],['todas','Todas']].map(([k,l])=>`<button class="${TF===k?'on':''}" data-tf="${k}">${l}</button>`).join('')}</div></div>
-  <div class="card">${sec('late','Atrasadas')+sec('today','Hoje')+sec('next','Próximas')+sec('done','Concluídas')||'<div class="empty">Nenhuma tarefa.</div>'}</div>`;
+  <div class="card">${sec('late','Atrasadas')+sec('today','Hoje')+sec('next','Próximas')+sec('nodate','Sem data no ADVBOX')+sec('done','Concluídas')||'<div class="empty">Nenhuma tarefa.</div>'}</div>`;
   const first=$('#view .card h3');if(first)first.style.marginTop='0';
   $('#view').querySelectorAll('[data-tf]').forEach(b=>b.addEventListener('click',()=>{TF=b.dataset.tf;vTarefas()}));
   $('#view').querySelectorAll('[data-a]').forEach(b=>b.addEventListener('click',()=>{T_ALL=b.dataset.a==='1';vTarefas()}));
@@ -773,9 +833,9 @@ function vClientes(){
   $('#view').innerHTML=`
   <div class="ph"><div><div class="over">Clientes</div><h2>Cadastro de clientes</h2><p>Tags do R-24 na descrição: #mensal, #avulso, #sindico, #rescindido, #adverso.</p></div><div class="sp"></div><button class="btn" data-new="cliente">${ic('users')}Novo cliente</button></div>
   <div class="card"><table><thead><tr><th>Cliente</th><th class="hide-m">CPF / CNPJ</th><th>Tags</th><th class="n">Processos</th></tr></thead><tbody>
-  ${C.map(c=>`<tr data-c="${c.id}"><td><div class="who"><div class="av">${esc(c.nome.replace(/^(Lead · |Condomínio )/,'').slice(0,2).toUpperCase())}</div><div><b>${esc(c.nome)}</b><span>${esc(c.contato)}</span></div></div></td>
+  ${C.slice(0,200).map(c=>`<tr data-c="${c.id}"><td><div class="who"><div class="av">${esc(c.nome.replace(/^(Lead · |Condomínio )/,'').slice(0,2).toUpperCase())}</div><div><b>${esc(c.nome)}</b><span>${esc(c.contato)}</span></div></div></td>
   <td class="hide-m num">${esc(c.doc)}</td><td><div class="chips">${c.tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div></td><td class="n">${api.processos().filter(p=>p.cli===c.id).length}</td></tr>`).join('')}
-  </tbody></table></div>`;
+  </tbody></table>${C.length>200?`<p class="hint">Mostrando 200 de ${C.length}. Digite na busca para achar os demais.</p>`:''}</div>`;
   $('#view').querySelector('[data-new]').addEventListener('click',()=>openNew('cliente'));
   $('#view').querySelectorAll('[data-c]').forEach(r=>r.addEventListener('click',()=>openCli(r.dataset.c)));
 }
@@ -813,7 +873,7 @@ function openProc(id){
   openDrawer(`<div class="mh"><h3>${esc(c.nome)}</h3><button class="icobtn" data-close aria-label="Fechar">${ic('x')}</button></div>
   <div class="steps">${FASES[p.fase].map(s=>`<span class="${s===p.etapa?'on':''}">${esc(s)}</span>`).join('')}</div>
   <dl class="kv"><dt>Tipo de ação</dt><dd>${esc(p.tipo)}</dd><dt>Grupo</dt><dd>${p.grupo} · ${esc(GRUPOS[p.grupo])}</dd><dt>Fase / coluna</dt><dd>${esc(p.fase)} · ${esc(p.etapa)} ${st?`<span class="tag amb">estagnado</span>`:''}</dd>
-  <dt>Responsável</dt><dd>${esc(USERS[p.resp].nome)}</dd><dt>Nº do processo</dt><dd class="num">${esc(p.cnj)}</dd>${p.pasta?`<dt>Pasta</dt><dd>${esc(p.pasta)}</dd>`:''}<dt>Na coluna há</dt><dd>${p.dias} dias</dd></dl>
+  <dt>Responsável</dt><dd>${esc(USERS[p.resp].nome)}</dd><dt>Nº do processo</dt><dd class="num">${esc(p.cnj)}</dd>${p.pasta?`<dt>Pasta</dt><dd>${esc(p.pasta)}</dd>`:''}${p.dias==null?'':`<dt>Na coluna há</dt><dd>${p.dias} dias</dd>`}</dl>
   <div class="field"><label class="f">Mover para a coluna</label><div style="display:flex;gap:8px"><select class="inp" id="mvSel">${FASES[p.fase].map(s=>`<option ${s===p.etapa?'selected':''}>${esc(s)}</option>`).join('')}</select><button class="btn" id="mvBtn">Mover</button></div>
   <div class="hint">No ADVBOX o Flowter não move card; mover pela API depende do teste T12.</div></div>
   <h3 style="font:600 15px var(--disp);margin:18px 0 6px;display:flex;align-items:center">Tarefas<span style="flex:1"></span><button class="btn sm" id="addT">${ic('task')}Nova tarefa</button></h3>
@@ -917,13 +977,13 @@ const ETAPA_CLIENTE={'Aguardando escritório':'Em andamento no escritório','Em 
   'Voltou para a cobrança':'Em cobrança extrajudicial','Administrativo interno':'Interno','Concluído na fase':'Etapa concluída','Concluído':'Concluído'};
 let REP='prazos', REP_PER='5', REP_RESP='', REP_CLI='';
 function prazosPend(per,resp){const lim=per==='hoje'?HOJE:per==='todos'?'9999':addDU(+per);
-  return api.tarefas().filter(t=>!t.done&&(!resp||t.resp===resp)).map(t=>({t,ref:t.fatal||t.data})).filter(x=>x.ref<=lim).sort((a,b)=>a.ref<b.ref?-1:1)}
-function linhaPrazo({t,ref}){const p=proc(t.proc);return{Vencimento:fmt(ref)+'/'+ref.slice(0,4),Situacao:ref<HOJE?'Atrasado':ref===HOJE?'Hoje':'A vencer',Tipo:t.fatal?'Prazo fatal':'Tarefa',
+  return api.tarefas().filter(t=>!t.done&&(t.data||t.fatal)&&(!resp||t.resp===resp)).map(t=>({t,ref:t.fatal||t.data})).filter(x=>x.ref<=lim).sort((a,b)=>a.ref<b.ref?-1:1)}
+function linhaPrazo({t,ref}){const p=proc(t.proc);ref=ref||'';return{Vencimento:fmt(ref)+'/'+ref.slice(0,4),Situacao:ref<HOJE?'Atrasado':ref===HOJE?'Hoje':'A vencer',Tipo:t.fatal?'Prazo fatal':'Tarefa',
   Tarefa:t.tipo,Cliente:cli(p.cli).nome,Processo:p.cnj,Fase:p.fase+' / '+p.etapa,Responsavel:USERS[t.resp].nome,Comentario:t.obs||''}}
 function dadosRel(){
   if(REP==='prazos'){const rows=prazosPend(REP_PER,REP_RESP).map(linhaPrazo);return{titulo:'Prazos pendentes',sub:perTxt()+(REP_RESP?' · '+USERS[REP_RESP].nome:' · toda a equipe'),grupos:[{nome:'',rows}]}}
   if(REP==='painel'){const advs=Object.keys(USERS).filter(k=>USERS[k].adv&&(!REP_RESP||k===REP_RESP));
-    return{titulo:'Prazos pendentes por painel',sub:perTxt()+' · por advogado',grupos:advs.map(a=>({nome:USERS[a].nome+' · '+USERS[a].papel,rows:prazosPend(REP_PER,a).map(linhaPrazo).map(({Responsavel,...r})=>r)}))}}
+    return{titulo:'Prazos pendentes por painel',sub:perTxt()+' · por advogado',grupos:advs.map(a=>({nome:USERS[a].nome+' · '+USERS[a].papel,rows:prazosPend(REP_PER,a).map(linhaPrazo).map(({Responsavel,...r})=>r)})).filter(g=>g.rows.length||REP_RESP)}}
   const c=cli(REP_CLI),ps=api.processos().filter(p=>p.cli===REP_CLI&&p.fase!=='Arquivamento');
   return{titulo:'Relatório de acompanhamento',sub:c.nome+' · posição em '+fmt(HOJE)+'/'+HOJE.slice(0,4),cliente:true,
     grupos:ps.map(p=>({nome:p.tipo+(p.cnj&&p.cnj!=='—'?' · nº '+p.cnj:''),info:ETAPA_CLIENTE[p.etapa]||p.etapa,
@@ -986,6 +1046,7 @@ function exportPDF(){const D=dadosRel();const w=window.open('','_blank');if(!w){
    10. INÍCIO
    ========================================================= */
 api.load();
+if(api.real){const d=document.querySelector('.demo');d.innerHTML='<b style="color:var(--ink2)">Dados reais do ADVBOX</b>, espelho de '+esc(fmtSync(ultimaSync()))+'.<br>Usuário: nome.sobrenome (ex.: <code>gabriel.manganelli</code>) ou <code>master</code>. Senha provisória: <code>pk2027</code>.'}
 const saved=sessionStorage.getItem('pk_me');if(saved&&USERS[saved])login(saved);
 window.pkReset=()=>{api.reset();location.reload()}; // console: pkReset() volta aos dados de exemplo
 </script>

@@ -62,14 +62,15 @@ def clean(d: dict) -> dict:
 
 
 class AdvboxBackend:
-    def __init__(self, token: str, base_url: str = DEFAULT_URL, agent: str = "cli-anything-advbox",
-                 session: requests.Session | None = None, retries: int = 4):
+    def __init__(self, token: str, base_url: str = DEFAULT_URL,
+                 session: requests.Session | None = None, retries: int = 5):
         if not token:
             raise AdvboxError("Token do ADVBOX ausente. Defina ADVBOX_TOKEN ou rode: cli-anything-advbox config set-token")
         self.base = base_url.rstrip("/")
         self.retries = retries
         self.s = session or requests.Session()
-        self.s.headers.update({"Authorization": f"Bearer {token}", "Accept": "application/json", "x-agent": agent})
+        # Sem o header x-agent: com ele a API responde 401 (conferido em 23/12/2026).
+        self.s.headers.update({"Authorization": f"Bearer {token}", "Accept": "application/json"})
 
     # ---------- transporte ----------
     def request(self, method: str, path: str, params: dict | None = None, body: dict | None = None) -> Any:
@@ -83,7 +84,8 @@ class AdvboxBackend:
                     continue
                 raise AdvboxError(f"Sem conexão com o ADVBOX ({path}): {e}") from e
             if r.status_code in (429, 500, 502, 503, 504) and n < self.retries - 1:
-                time.sleep(3 * (n + 1))
+                espera = str(r.headers.get("Retry-After", "")) if hasattr(r, "headers") else ""
+                time.sleep(min(int(espera) + 1, 90) if espera.isdigit() else 3 * (n + 1))
                 continue
             if r.status_code in (401, 403):
                 raise AdvboxError(f"ADVBOX recusou ({r.status_code}): token inválido ou IP deste computador não liberado.")
@@ -95,15 +97,17 @@ class AdvboxBackend:
     def get(self, path, **params):
         return self.request("GET", path, params)
 
-    def paginate(self, path: str, params: dict | None = None, page: int = 100, max_items: int = 50000) -> list:
+    def paginate(self, path: str, params: dict | None = None, page: int = 1000, max_items: int = 50000) -> list:
         params = dict(params or {})
         out: list = []
         offset = 0
         while offset < max_items:
             params.update(limit=page, offset=offset)
-            batch = items(self.get(path, **params))
+            resp = self.get(path, **params)  # {offset, limit, totalCount, data[]}; limite de 30 req/min
+            batch = items(resp)
             out.extend(batch)
-            if len(batch) < page:
+            total = resp.get("totalCount") if isinstance(resp, dict) else None
+            if len(batch) < page or (isinstance(total, int) and len(out) >= total):
                 break
             offset += page
         return out

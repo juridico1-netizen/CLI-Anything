@@ -272,8 +272,8 @@ def tasks_create(from_, guests, display_schedule, urgent, **kw):
 # ---------------- espelho e relatórios ----------------
 @cli.command()
 @click.option("--out", "out_dir", required=True, type=click.Path(file_okay=False), help="Pasta dados do Sistema PK")
-@click.option("--past", default=90, help="Dias para trás (tarefas atrasadas)")
-@click.option("--future", default=60, help="Dias para frente")
+@click.option("--past", default=0, help="Limitar a N dias para trás (0 = todas as pendentes, sem limite)")
+@click.option("--future", default=0, help="Limitar a N dias para frente (0 = sem limite)")
 def mirror(out_dir, past, future):
     """Espelho diário do ADVBOX para o Sistema PK (rodar às 19h).
 
@@ -281,10 +281,16 @@ def mirror(out_dir, past, future):
     def _go():
         b = backend()
         hoje = date.today()
-        ini, fim = (hoje - timedelta(days=past)).isoformat(), (hoje + timedelta(days=future)).isoformat()
+        if past or future:
+            ini = (hoje - timedelta(days=past or 36500)).isoformat()
+            fim = (hoje + timedelta(days=future or 36500)).isoformat()
+            tarefas = pending_tasks(b, ini, fim)
+        else:
+            ini = fim = None
+            tarefas = b.tasks(status="pending")  # todas as pendentes, inclusive sem data e audiências futuras
         data = {"gerado_em": datetime.now().isoformat(timespec="seconds"), "janela": [ini, fim],
                 "settings": b.settings(), "clientes": b.customers(), "processos": b.lawsuits(),
-                "tarefas": pending_tasks(b, ini, fim)}
+                "tarefas": tarefas}
         pasta = Path(out_dir)
         (pasta / "historico").mkdir(parents=True, exist_ok=True)
         texto = json.dumps(data, ensure_ascii=False, default=str)
