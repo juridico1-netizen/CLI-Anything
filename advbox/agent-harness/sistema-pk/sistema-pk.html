@@ -379,6 +379,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 <!-- espelho diário do ADVBOX (gerado às 19h por integracao/espelho_advbox.py); se não existir, o esboço usa dados de exemplo -->
 <script src="dados/espelho.js" onerror="window.ADVBOX_ESPELHO=null"></script>
 <script src="dados/ponte.js" onerror="window.PK_PONTE=null"></script>
+<script src="dados/acessos.js" onerror="window.PK_ACESSOS=null"></script>
 <script>
 /* =========================================================
    1. ESTRUTURA DO WORKFLOW (regras R-11, R-12, R-13, R-28, R-31)
@@ -648,9 +649,21 @@ function pfx(tipo){return esc(tipo).replace(/^(\[[^\]]+\])/,'<span class="pfx">$
 let ME=null, AS=null; // AS = usuário que o master está vendo
 async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 let PASS_OK=null;
+async function confereSenha(senha,r){ /* PBKDF2-SHA256, mesmo cálculo do conector (acessos.py) */
+  const b64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+  const ch=await crypto.subtle.importKey('raw',new TextEncoder().encode(senha),'PBKDF2',false,['deriveBits']);
+  const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:b64(r.sal),iterations:r.iter},ch,256));
+  return btoa(String.fromCharCode(...bits))===r.hash}
 (async()=>{PASS_OK=await sha('pk2027')})();
 $('#fLogin').addEventListener('submit',async e=>{
   e.preventDefault();
+  const A=window.PK_ACESSOS;
+  if(A&&A.usuarios){ /* logins individuais (dados/acessos.js, gerado do cadastro do ADVBOX) */
+    const t=semAc($('#lu').value), r=A.usuarios.find(x=>x.ativo!==false&&(x.login===t||x.email===t||(x.advId&&LOGIN[t]==='u'+x.advId&&t.includes('.'))));
+    const k=r&&(r.master||r.login==='master'?'master':'u'+r.advId);
+    if(!r||!USERS[k]||!(await confereSenha($('#lp').value,r))){$('#lerr').textContent='Usuário ou senha incorretos.';return}
+    $('#lerr').textContent='';login(k);return;
+  }
   let u=$('#lu').value.trim().toLowerCase(); u=LOGIN[semAc(u)]||u; const h=await sha($('#lp').value);
   if(!USERS[u]||h!==PASS_OK){$('#lerr').textContent='Usuário ou senha incorretos.';return}
   $('#lerr').textContent='';login(u);
@@ -1089,7 +1102,7 @@ function exportPDF(){const D=dadosRel();const w=window.open('','_blank');if(!w){
    10. INÍCIO
    ========================================================= */
 api.load();
-if(api.real){const d=document.querySelector('.demo');d.innerHTML='<b style="color:var(--ink2)">Dados reais do ADVBOX</b>, espelho de '+esc(fmtSync(ultimaSync()))+'.<br>Usuário: nome.sobrenome (ex.: <code>gabriel.manganelli</code>) ou <code>master</code>. Senha provisória: <code>pk2027</code>.'}
+if(api.real){const d=document.querySelector('.demo');d.innerHTML='<b style="color:var(--ink2)">Dados reais do ADVBOX</b>, espelho de '+esc(fmtSync(ultimaSync()))+'.'+(window.PK_ACESSOS?'<br>Entre com o seu login (nome.sobrenome ou o e-mail do ADVBOX) e a senha que recebeu.':'<br>Usuário: nome.sobrenome (ex.: <code>gabriel.manganelli</code>) ou <code>master</code>. Senha provisória: <code>pk2027</code>.')}
 const saved=sessionStorage.getItem('pk_me');if(saved&&USERS[saved])login(saved);
 window.pkReset=()=>{api.reset();location.reload()}; // console: pkReset() volta aos dados de exemplo
 </script>

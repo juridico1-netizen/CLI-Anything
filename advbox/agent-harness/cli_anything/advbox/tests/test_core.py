@@ -163,3 +163,21 @@ def test_read_is_retried_on_5xx(monkeypatch):
     s = FakeSession({("GET", "/settings"): lambda p, j: seq.pop(0)})
     b = ab.AdvboxBackend("tok", ab.DEFAULT_URL, session=s, retries=4)
     assert b.settings() == {"users": []}
+
+
+def test_acessos_sincronizar_mantem_senha_e_desativa(tmp_path):
+    from cli_anything.advbox import acessos as A
+    us = [{"id": 1, "name": "GABRIEL MANGANELLI DE LIMA", "email": "Gabriel@x.adv.br"},
+          {"id": 2, "name": "Gabriel Souza Lima"}, {"id": 9, "name": "SUPORTE ADVBOX"}]
+    d, novos = A.sincronizar(us, {"usuarios": []})
+    logins = {r["login"]: r for r in d["usuarios"]}
+    assert set(logins) == {"master", "gabriel.lima", "gabriel.souza"}
+    senha = dict((l, s) for l, _, s in novos)
+    assert A.confere(senha["gabriel.lima"], logins["gabriel.lima"])
+    assert logins["gabriel.lima"]["email"] == "gabriel@x.adv.br"
+    arq = tmp_path / "acessos.js"; A.gravar(arq, d)
+    d2, novos2 = A.sincronizar(us[:1], A.ler(arq))
+    assert novos2 == []
+    l2 = {r["login"]: r for r in d2["usuarios"]}
+    assert A.confere(senha["gabriel.lima"], l2["gabriel.lima"]) and l2["gabriel.souza"]["ativo"] is False
+    assert all(s not in arq.read_text() for s in senha.values())

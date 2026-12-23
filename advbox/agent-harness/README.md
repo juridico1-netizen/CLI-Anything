@@ -41,3 +41,11 @@ Rotas mapeadas a partir do conector oficial `n8n-nodes-advbox` 1.0.54; o formato
 ## Ponte de gravação
 
 `cli-anything-advbox serve --dados "\\servidor\pasta\Sistema PK\dados"` sobe a ponte na porta 8765 e grava `dados/ponte.js`, que a tela lê para saber onde gravar. Opcional no `config.env`: `PONTE_CHAVE=` (exige a chave nas gravações) e `DATA_FORMATO=iso` (o padrão é br: o ADVBOX exige DD/MM/AAAA).
+
+## Logins do Sistema PK
+
+`cli-anything-advbox acessos sincronizar --dados <pasta dados>` cria um login para cada usuário do ADVBOX
+(nome.sobrenome, ou o e-mail do ADVBOX) e um login `master`, com senha própria em PBKDF2 em `dados/acessos.js`.
+As senhas novas vão só para `~/SistemaPK/senhas-iniciais.csv`, no PC local. Rodar de novo mantém as senhas
+existentes, cria as de quem entrou e desativa quem saiu do ADVBOX. Esqueceu a senha:
+`acessos redefinir --dados <pasta dados> <login>`.

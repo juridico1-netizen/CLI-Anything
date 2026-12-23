@@ -380,6 +380,74 @@ def serve(porta, host, pasta_dados, log_path):
 
 
 # ---------------- REPL ----------------
+# ---------------- logins do Sistema PK ----------------
+@cli.group()
+def acessos():
+    """Logins individuais do Sistema PK (um por usuário do ADVBOX)."""
+
+
+def _arq_acessos(pasta):
+    return Path(pasta) / "acessos.js"
+
+
+def _lista_senhas(linhas, lista):
+    lista = Path(lista).expanduser()
+    lista.parent.mkdir(parents=True, exist_ok=True)
+    novo = not lista.exists()
+    with open(lista, "a", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f, delimiter=";")
+        if novo:
+            w.writerow(["data", "login", "nome", "senha inicial"])
+        for login, nome, senha in linhas:
+            w.writerow([date.today().isoformat(), login, nome, senha])
+    return lista
+
+
+@acessos.command("sincronizar")
+@click.option("--dados", "pasta", required=True, help="Pasta dados do Sistema PK (onde fica espelho.js)")
+@click.option("--master", "masters", multiple=True, help="Login ou e-mail que também entra como master")
+@click.option("--lista", default=str(CONFIG_DIR.parent / "SistemaPK" / "senhas-iniciais.csv"),
+              show_default=True, help="Arquivo local com as senhas novas (não use a pasta compartilhada)")
+def acessos_sincronizar(pasta, masters, lista):
+    """Cria login e senha para quem está no ADVBOX e ainda não tem; mantém as senhas existentes."""
+    from . import acessos as A
+    s = run(lambda: backend().settings()) or {}
+    arq = _arq_acessos(pasta)
+    dados, novos = A.sincronizar(s.get("users", []) or [], A.ler(arq), set(masters))
+    A.gravar(arq, dados)
+    onde = _lista_senhas(novos, lista) if novos else None
+    out({"acessos": str(arq), "ativos": sum(1 for r in dados["usuarios"] if r.get("ativo", True)),
+         "novos": [n[0] for n in novos], "senhas_em": str(onde) if onde else None})
+
+
+@acessos.command("redefinir")
+@click.option("--dados", "pasta", required=True)
+@click.argument("login")
+@click.option("--lista", default=str(CONFIG_DIR.parent / "SistemaPK" / "senhas-iniciais.csv"), show_default=True)
+def acessos_redefinir(pasta, login, lista):
+    """Gera senha nova para um login (esqueceu a senha)."""
+    from . import acessos as A
+    arq = _arq_acessos(pasta)
+    dados = A.ler(arq)
+    try:
+        senha = A.redefinir(dados, login)
+    except KeyError:
+        raise click.ClickException(f"Login não encontrado: {login}")
+    A.gravar(arq, dados)
+    _lista_senhas([(A.sem_acento(login), "", senha)], lista)
+    out({"login": login, "senha_nova": senha})
+
+
+@acessos.command("listar")
+@click.option("--dados", "pasta", required=True)
+def acessos_listar(pasta):
+    """Logins cadastrados (sem senha)."""
+    from . import acessos as A
+    out([{k: r.get(k) for k in ("login", "nome", "email", "master", "ativo")} for r in A.ler(_arq_acessos(pasta))["usuarios"]],
+        ["login", "nome", "email", "master", "ativo"])
+
+
+
 @cli.command()
 def repl():
     """Modo interativo (digite comandos sem o prefixo; 'sair' encerra)."""
