@@ -93,6 +93,7 @@
 !/joplin/
 !/unrealinsights/
 !/firefly-iii/
+!/advbox/
 !/nsight-graphics/
 !/lldb/
 !/macrocli/
@@ -282,6 +283,7 @@
 !/safari/agent-harness/
 !/unrealinsights/agent-harness/
 !/firefly-iii/agent-harness/
+!/advbox/agent-harness/
 !/nsight-graphics/agent-harness/
 !/lldb/agent-harness/
 !/macrocli/agent-harness/
