@@ -1485,7 +1485,7 @@ function minhaAgenda(k){return api.db.processos.find(p=>p.resp===k&&/^agenda\s*-
 const ESCRITORIO_ADV=18580082; /* cadastro do escritório no ADVBOX onde ficam as agendas próprias */
 const clienteEscritorio=()=>api.db.clientes.find(c=>c.adv===ESCRITORIO_ADV)||api.db.clientes.find(c=>/panini.*kerschner/i.test(c.nome));
 async function criarAgenda(k){const U=USERS[k],c=clienteEscritorio(),st=ETAPA_ID['Administrativo|Administrativo interno'];
-  const int=TIPOS_REAIS.filter(t=>/^interno$/i.test(t.grupo.trim()));const tp=int.find(t=>/agenda/i.test(t.nome))||int.find(t=>/rotina|administrativ/i.test(t.nome))||int[0];if(api.real&&!tp)throw new Error('Não achei tipo de ação do grupo Interno no ADVBOX.');
+  const int=TIPOS_REAIS.filter(t=>/^interno$/i.test(t.grupo.trim()));const tp=TIPOS_REAIS.find(t=>t.id===2938604)||int.find(t=>/alinhament/i.test(t.nome));if(api.real&&!tp)throw new Error('Não achei tipo de ação do grupo Interno no ADVBOX.');
   if(!api.real){const p=api.addProcesso({cli:(c||api.db.clientes[0]).id,grupo:'F',tipo:'Agenda própria',fase:'Administrativo',etapa:'Administrativo interno',resp:k,cnj:'—',pasta:pastaAgenda(k)});return p}
   if(!U.advId)throw new Error('Esta pessoa não tem cadastro no ADVBOX.');if(!c||!c.adv)throw new Error('Não achei o cliente "Panini e Kerschner" no ADVBOX.');if(!st)throw new Error('Não achei a coluna Administrativo interno no ADVBOX.');
   const r=await api.grava('POST','/processos',{users_id:U.advId,customers_id:[c.adv],stages_id:st,type_lawsuits_id:tp.id,folder:pastaAgenda(k),notes:'Agenda própria de '+U.nome+' (Sistema PK)'});
