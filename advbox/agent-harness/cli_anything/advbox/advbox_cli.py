@@ -371,7 +371,7 @@ def serve(porta, host, pasta_dados, log_path):
     url = f"http://{ip_local() if host == '0.0.0.0' else host}:{porta}"
     if pasta_dados:
         escrever_config_tela(Path(pasta_dados), url, chave)
-    srv = criar_servidor(b, host, porta, Path(log_path), chave)
+    srv = criar_servidor(b, host, porta, Path(log_path), chave, Path(pasta_dados) if pasta_dados else None)
     click.echo(f"Ponte do Sistema PK em {url}  (registro: {log_path})")
     try:
         srv.serve_forever()

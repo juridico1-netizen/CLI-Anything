@@ -11,6 +11,7 @@ Rotas (JSON):
   POST /processos                {users_id, customers_id[], stages_id, type_lawsuits_id, process_number?, folder?, notes?}
   PUT  /processos/<id>/etapa     {stages_id}
   POST /andamentos               {lawsuit_id, date, description}
+  POST /equipes                  {diretoria[], equipes[{nome, coord[], membros[]}]} -> grava dados/equipes.js
 Header X-PK-Usuario: quem está logado na tela (vai para o registro).
 Header X-PK-Chave: obrigatório quando PONTE_CHAVE está no config.env.
 """
@@ -64,7 +65,34 @@ def ip_local() -> str:
         s.close()
 
 
-def criar_servidor(b: AdvboxBackend, host: str, porta: int, log: Path, chave: str = "") -> ThreadingHTTPServer:
+def valida_equipes(corpo: dict) -> dict:
+    """Só ids inteiros e nomes curtos: nada de HTML ou script vai para o arquivo que a tela carrega."""
+    ids = lambda xs: sorted({int(x) for x in (xs or [])})
+    eqs = []
+    for i, e in enumerate(corpo.get("equipes") or []):
+        nome = re.sub(r"[<>\"'`\\]", "", str(e.get("nome", ""))).strip()[:60]
+        if not nome:
+            raise ValueError(f"equipe {i + 1} sem nome")
+        eqs.append({"id": re.sub(r"[^a-z0-9-]", "", str(e.get("id") or f"e{i + 1}"))[:30] or f"e{i + 1}",
+                    "nome": nome, "coord": ids(e.get("coord")), "membros": ids(e.get("membros"))})
+    if len(eqs) > 50:
+        raise ValueError("equipes demais")
+    return {"versao": 1, "diretoria": ids(corpo.get("diretoria")), "equipes": eqs,
+            "atualizado_em": datetime.now().isoformat(timespec="seconds")}
+
+
+def gravar_equipes(pasta_dados: Path, dados: dict) -> None:
+    import os
+    arq = pasta_dados / "equipes.js"
+    if arq.exists():
+        (pasta_dados / "equipes.js.bak").write_bytes(arq.read_bytes())
+    tmp = pasta_dados / "equipes.js.tmp"
+    tmp.write_text("window.PK_EQUIPES = " + json.dumps(dados, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
+    os.replace(tmp, arq)
+
+
+def criar_servidor(b: AdvboxBackend, host: str, porta: int, log: Path, chave: str = "",
+                   pasta_dados: Path | None = None) -> ThreadingHTTPServer:
     trava = threading.Lock()
 
     def registra(usuario, acao, corpo, resultado):
@@ -132,6 +160,13 @@ def criar_servidor(b: AdvboxBackend, host: str, porta: int, log: Path, chave: st
                 elif metodo == "POST" and caminho == "/andamentos":
                     d = filtra("andamentos", corpo)
                     acao, r = "andamento", b.add_movement(d["lawsuit_id"], d["date"], d["description"])
+                elif metodo == "POST" and caminho == "/equipes":
+                    if not pasta_dados:
+                        return self._resp(503, {"erro": "ponte sem pasta de dados"})
+                    d = valida_equipes(corpo)
+                    with trava:
+                        gravar_equipes(Path(pasta_dados), d)
+                    acao, r, corpo = "equipes", {"success": True, "equipes": len(d["equipes"])}, d
                 elif metodo == "PUT" and (m := re.fullmatch(r"/processos/(\d+)/etapa", caminho)):
                     acao, r = "mover", b.update_lawsuit(int(m.group(1)), **filtra("etapa", corpo))
                     corpo = dict(corpo, lawsuit_id=int(m.group(1)))

@@ -194,3 +194,20 @@ def test_acessos_protege_contra_lista_vazia_e_arquivo_ilegivel(tmp_path):
         A.ler(arq)
     A.gravar(arq, d)
     assert (tmp_path / "acessos.js.bak").read_text() == "lixo"
+
+
+def test_ponte_grava_equipes_validadas(tmp_path):
+    import threading, urllib.request
+    from cli_anything.advbox.ponte import criar_servidor
+    b, s = make({})
+    srv = criar_servidor(b, "127.0.0.1", 0, tmp_path / "g.log", chave="k", pasta_dados=tmp_path)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    corpo = {"diretoria": ["1", 2], "equipes": [{"nome": "Cível <script>", "coord": [3], "membros": [3, 4, "4"]}]}
+    req = urllib.request.Request(f"http://127.0.0.1:{srv.server_address[1]}/equipes", data=json.dumps(corpo).encode(),
+                                 method="POST", headers={"Content-Type": "application/json", "X-PK-Chave": "k"})
+    with urllib.request.urlopen(req) as r:
+        assert r.status == 200
+    txt = (tmp_path / "equipes.js").read_text()
+    d = json.loads(txt.split("=", 1)[1].rstrip().rstrip(";"))
+    assert d["diretoria"] == [1, 2] and d["equipes"][0]["membros"] == [3, 4] and "<" not in d["equipes"][0]["nome"]
+    srv.shutdown()

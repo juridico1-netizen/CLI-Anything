@@ -309,6 +309,45 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
   .kv{grid-template-columns:1fr}
 }
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+/* ---------- Assistente PK (carinha no canto inferior direito) ---------- */
+#pkBot{position:fixed;right:22px;bottom:22px;z-index:55;width:66px;height:66px;border-radius:50%;cursor:pointer;display:none;place-items:center;
+  border:1px solid var(--line2);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);
+  background:radial-gradient(120% 120% at 30% 20%,var(--glassHi),var(--glass) 60%);box-shadow:inset 0 1px 0 var(--spec),var(--shadow);
+  transition:transform .45s var(--spring),box-shadow .3s}
+#pkBot.on{display:grid}
+#pkBot:hover{transform:translateY(-3px) scale(1.06)}
+#pkBot.pula{animation:pkPula .7s var(--spring)}
+#pkBot.treme{animation:pkTreme .5s}
+@keyframes pkPula{0%,100%{transform:none}35%{transform:translateY(-14px) scale(1.08)}60%{transform:translateY(0) scale(.96,1.04)}}
+@keyframes pkTreme{0%,100%{transform:none}20%{transform:translateX(-4px) rotate(-6deg)}40%{transform:translateX(4px) rotate(6deg)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+#pkBot svg{width:52px;height:52px;overflow:visible}
+#pkBot .rosto{fill:var(--acc);opacity:.16}
+#pkBot .olho{fill:var(--ink)}
+#pkBot .pupila{fill:var(--bg);transition:transform .12s ease-out}
+#pkBot .olhos{transform-origin:26px 23px;transition:transform .12s}
+#pkBot.pisca .olhos{transform:scaleY(.08)}
+#pkBot.sono .olhos{transform:scaleY(.25)}
+#pkBot .boca{fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;transition:d .3s}
+#pkBot .bochecha{fill:var(--acc);opacity:0;transition:opacity .3s}
+#pkBot.feliz .bochecha{opacity:.55}
+#pkBot .zz{font:600 10px var(--sans,system-ui);fill:var(--ink2);opacity:0;transition:opacity .4s}
+#pkBot.sono .zz{opacity:1}
+#pkFala{position:fixed;right:98px;bottom:40px;z-index:55;max-width:270px;padding:10px 14px;border-radius:16px 16px 4px 16px;font-size:13px;line-height:1.45;color:var(--ink);
+  opacity:0;transform:translateY(8px) scale(.96);transform-origin:100% 100%;transition:opacity .25s,transform .4s var(--spring);pointer-events:none}
+#pkFala.on{opacity:1;transform:none}
+#pkAjuda{position:fixed;right:22px;bottom:100px;z-index:56;width:min(380px,calc(100% - 24px));max-height:min(72vh,640px);overflow:auto;border-radius:22px;padding:18px 18px 14px;
+  opacity:0;transform:translateY(14px) scale(.97);transform-origin:100% 100%;pointer-events:none;transition:opacity .25s,transform .45s var(--spring)}
+#pkAjuda.on{opacity:1;transform:none;pointer-events:auto}
+#pkAjuda h3{margin:0 0 2px;font-size:16px}
+#pkAjuda .ctx{font-size:12px;color:var(--ink3);margin-bottom:12px}
+#pkAjuda ul{list-style:none;margin:0 0 12px;padding:0}
+#pkAjuda li{font-size:13px;line-height:1.5;padding:8px 0;border-top:1px solid var(--line)}
+#pkAjuda li b{color:var(--accT)}
+#pkAjuda .faq button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:var(--ink);padding:9px 2px;font:inherit;font-size:13px;cursor:pointer}
+#pkAjuda .faq button:hover{color:var(--accT)}
+#pkAjuda .resp{font-size:13px;line-height:1.55;padding:10px 12px;margin:6px 0 10px;border-radius:14px;background:var(--rail);border:1px solid var(--line)}
+#pkAjuda .rodape{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink3);margin-top:8px}
+@media (max-width:640px){#pkFala{right:90px;bottom:30px;max-width:200px}}
 </style>
 <script>document.documentElement.dataset.theme=localStorage.getItem("pk_tema")||"noite"</script>
 </head>
@@ -375,11 +414,26 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 <div class="drawer" id="drawer" role="dialog" aria-modal="true"></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true"></div>
 <div class="toast" id="toast"></div>
+<!-- Assistente PK -->
+<button id="pkBot" aria-label="Abrir o assistente" title="Assistente PK: clique para ajuda">
+  <svg viewBox="0 0 52 52" aria-hidden="true">
+    <circle class="rosto" cx="26" cy="26" r="24"/>
+    <g class="olhos"><ellipse class="olho" cx="18" cy="23" rx="5.2" ry="6.2"/><ellipse class="olho" cx="34" cy="23" rx="5.2" ry="6.2"/>
+      <circle class="pupila" id="pkP1" cx="18" cy="23" r="2.6"/><circle class="pupila" id="pkP2" cx="34" cy="23" r="2.6"/></g>
+    <ellipse class="bochecha" cx="12" cy="32" rx="3.6" ry="2.2"/><ellipse class="bochecha" cx="40" cy="32" rx="3.6" ry="2.2"/>
+    <path class="boca" id="pkBoca" d="M19 34 Q26 39 33 34"/>
+    <text class="zz" x="40" y="10">z z</text>
+  </svg>
+</button>
+<div id="pkFala" class="lg" role="status" aria-live="polite"></div>
+<div id="pkAjuda" class="lg" role="dialog" aria-label="Assistente PK"></div>
+
 
 <!-- espelho diário do ADVBOX (gerado às 19h por integracao/espelho_advbox.py); se não existir, o esboço usa dados de exemplo -->
 <script src="dados/espelho.js" onerror="window.ADVBOX_ESPELHO=null"></script>
 <script src="dados/ponte.js" onerror="window.PK_PONTE=null"></script>
 <script src="dados/acessos.js" onerror="window.PK_ACESSOS=null"></script>
+<script src="dados/equipes.js" onerror="window.PK_EQUIPES=null"></script>
 <script>
 /* =========================================================
    1. ESTRUTURA DO WORKFLOW (regras R-11, R-12, R-13, R-28, R-31)
@@ -526,10 +580,17 @@ const api={
     try{this.db=JSON.parse(localStorage.getItem(KEY))}catch(e){} if(!this.db)this.db=seed();},
   save(){if(this.real)return; /* com dados reais nada fica no navegador: a gravação no ADVBOX vem na próxima etapa */ try{localStorage.setItem(KEY,JSON.stringify(this.db))}catch(e){}},
   reset(){this.db=seed();this.save()},
-  clientes(){return this.db.clientes},            // ADVBOX: GET clientes
-  processos(){return this.db.processos},          // ADVBOX: GET processos (fase/etapa)
-  tarefas(){return this.db.tarefas},              // ADVBOX: GET tarefas
-  addCliente(c){c.id='c'+Date.now();this.db.clientes.push(c);this.save();return c},       // ADVBOX: POST cliente
+  /* escopo do perfil: Set das pessoas que o login vê (null = diretoria, vê tudo).
+     Tarefas da pessoa, processos em que ela é responsável ou tem tarefa, e os clientes desses processos. */
+  escopo:null,_m:null,
+  _vis(){const d=this.db,E=this.escopo;if(!E)return null;const k=d.tarefas.length+'|'+d.processos.length+'|'+d.clientes.length+'|'+[...E].join();
+    if(this._m&&this._m.k===k)return this._m;
+    const t=d.tarefas.filter(x=>E.has(x.resp)),pids=new Set(t.map(x=>x.proc)),p=d.processos.filter(x=>E.has(x.resp)||pids.has(x.id)),cids=new Set(p.map(x=>x.cli));
+    return this._m={k,t,p,c:d.clientes.filter(x=>cids.has(x.id)||x.meu)}},
+  clientes(){const v=this._vis();return v?v.c:this.db.clientes},            // ADVBOX: GET clientes
+  processos(){const v=this._vis();return v?v.p:this.db.processos},          // ADVBOX: GET processos (fase/etapa)
+  tarefas(){const v=this._vis();return v?v.t:this.db.tarefas},              // ADVBOX: GET tarefas
+  addCliente(c){c.id='c'+Date.now();c.meu=true;this.db.clientes.push(c);this.save();return c},       // ADVBOX: POST cliente
   addProcesso(p){p.id='p'+Date.now();p.dias=0;this.db.processos.push(p);this.save();return p}, // ADVBOX: POST processo
   addTarefa(t){t.id='t'+Date.now();t.done=false;this.db.tarefas.push(t);this.save();return t}, // ADVBOX: POST /posts (confirmado)
   ponte(){const o=localStorage.getItem('pk_ponte');return o?JSON.parse(o):window.PK_PONTE},
@@ -620,6 +681,8 @@ const I={
   kan:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/>',
   task:'<path d="m9 11 3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
   users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  team:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/><path d="m9 12 2 2 4-4"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.3-2.4 3.8M12 17h.01"/>',
   gauge:'<path d="M12 14 16 9"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/>',
   flow:'<circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v3a3 3 0 0 0 3 3h6"/>',
   alert:'<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
@@ -646,7 +709,22 @@ function pfx(tipo){return esc(tipo).replace(/^(\[[^\]]+\])/,'<span class="pfx">$
    5. SESSÃO (login com hash; no sistema real a senha fica
    em PBKDF2 no servidor, como no Painel OS)
    ========================================================= */
-let ME=null, AS=null; // AS = usuário que o master está vendo
+let ME=null, AS=null; // AS = usuário cujo painel a diretoria ou o coordenador está vendo
+/* =========================================================
+   5a. PERFIS: colaborador (só as próprias coisas), coordenador (a própria equipe), diretoria (tudo).
+   Vem de dados/equipes.js (tela Equipes e perfis). Sem o arquivo: sócios do ADVBOX na diretoria, o resto colaborador.
+   ========================================================= */
+let PERFIL='colaborador';
+const PERFIS={colaborador:'Colaborador',coordenador:'Coordenador',diretoria:'Diretoria'};
+function perfilCom(EQ,k){const U=USERS[k];if(!U)return'colaborador';if(U.master)return'diretoria';const a=U.advId;
+  if(EQ){if((EQ.diretoria||[]).includes(a))return'diretoria';if((EQ.equipes||[]).some(e=>(e.coord||[]).includes(a)))return'coordenador';return'colaborador'}
+  return REAL&&U.papel==='Sócio'?'diretoria':'colaborador'}
+const perfilDe=k=>perfilCom(window.PK_EQUIPES,k);
+function escopoDe(k){if(perfilDe(k)==='diretoria')return null;const s=new Set([k]);
+  if(perfilDe(k)==='coordenador')(PK_EQUIPES.equipes||[]).filter(e=>(e.coord||[]).includes(USERS[k].advId)).forEach(e=>[...e.coord,...e.membros].forEach(a=>{if(USERS['u'+a])s.add('u'+a)}));
+  return s}
+const VE_EQUIPE=()=>PERFIL!=='colaborador';
+const noEscopo=k=>!api.escopo||api.escopo.has(k);
 async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 let PASS_OK=null;
 /* master que também é usuário do ADVBOX: vê o painel de todos e grava com a própria identidade */
@@ -674,10 +752,10 @@ $('#fLogin').addEventListener('submit',async e=>{
   $('#lerr').textContent='';login(u);
 });
 document.querySelectorAll('.demo button').forEach(b=>b.addEventListener('click',()=>{$('#lu').value=b.dataset.u;$('#lp').value='pk2027';$('#lp').focus()}));
-function login(u){ME=u;AS=null;sessionStorage.setItem('pk_me',u);$('#login').style.display='none';$('#app').style.display='block';
-  const U=USERS[u];$('#meAv').textContent=U.ini;$('#meName').textContent=U.nome;$('#meRole').textContent=U.papel;
-  renderSync();buildNav();go(U.master?'master':'dia')}
-$('#logout').addEventListener('click',()=>{sessionStorage.removeItem('pk_me');sessionStorage.removeItem('pk_adv');location.hash='';location.reload()});
+function login(u){ME=u;AS=null;sessionStorage.setItem('pk_me',u);PERFIL=perfilDe(u);api.escopo=escopoDe(u);api._m=null;$('#login').style.display='none';$('#app').style.display='block';
+  const U=USERS[u];$('#meAv').textContent=U.ini;$('#meName').textContent=U.nome;$('#meRole').textContent=U.master?U.papel:U.papel+' · '+PERFIS[PERFIL];
+  renderSync();buildNav();go(VE_EQUIPE()?'master':'dia');if(window.pkLigar)pkLigar()}
+$('#logout').addEventListener('click',()=>{sessionStorage.removeItem('pk_me');sessionStorage.removeItem('pk_adv');sessionStorage.removeItem('pk_oi');location.hash='';location.reload()});
 
 /* =========================================================
    6. NAVEGAÇÃO
@@ -687,8 +765,9 @@ function who(){return AS||ME}
 function buildNav(){
   const U=USERS[ME];const mine=api.tarefas().filter(t=>t.resp===ME&&!t.done&&status(t)!=='next').length;
   const items=[];
-  if(U.master)items.push(['master','gauge','Painel master']);
+  if(VE_EQUIPE())items.push(['master','gauge',PERFIL==='diretoria'?'Painel da diretoria':'Painel da equipe']);
   items.push(['dia','home','Meu dia',U.master?'':mine],['agenda','cal','Agenda'],['processos','kan','Processos'],['tarefas','task','Tarefas'],['clientes','users','Clientes'],['relatorios','report','Relatórios']);
+  if(PERFIL==='diretoria')items.push(['equipes','team','Equipes e perfis']);
   let h='<span class="pill"></span>';items.forEach(([k,i,l,c])=>{h+=`<a data-go="${k}" class="${CUR===k?'on':''}">${ic(i)}<span class="lbl">${l}</span>${c?`<span class="cnt">${c}</span>`:''}</a>`});
   h+=`<div class="sep">Referência</div><a data-go="workflow">${ic('flow')}<span class="lbl">Workflow e fases</span></a>`;
   $('#nav').innerHTML=h;
@@ -696,10 +775,10 @@ function buildNav(){
   const pill=$('#nav .pill'),on=$('#nav a.on');
   if(on){pill.style.transition='none';pill.style.transform='translateY('+(window._pillY??on.offsetTop)+'px)';pill.offsetWidth;pill.style.transition='';pill.style.transform='translateY('+on.offsetTop+'px)';window._pillY=on.offsetTop}else pill.style.opacity=0;
 }
-function go(v){CUR=v;buildNav();
+function go(v){if(v==='master'&&!VE_EQUIPE()||v==='equipes'&&PERFIL!=='diretoria')v='dia';CUR=v;buildNav();
   const va=$('#viewas');
-  if(AS&&v!=='master'){va.classList.add('on');$('#viewasTxt').textContent='Você está vendo o painel de '+USERS[AS].nome+' como master.'}else va.classList.remove('on');
-  ({master:vMaster,dia:vDia,agenda:vAgenda,processos:vProcessos,tarefas:vTarefas,clientes:vClientes,workflow:vWorkflow,relatorios:vRelatorios}[v])();
+  if(AS&&v!=='master'){va.classList.add('on');$('#viewasTxt').textContent='Você está vendo o painel de '+USERS[AS].nome+'.'}else va.classList.remove('on');
+  ({master:vMaster,dia:vDia,agenda:vAgenda,processos:vProcessos,tarefas:vTarefas,clientes:vClientes,workflow:vWorkflow,relatorios:vRelatorios,equipes:vEquipes}[v])();
   anim();window.scrollTo(0,0)}
 /* animação de entrada: cartões sobem em cascata e os números contam */
 function anim(){
@@ -765,12 +844,12 @@ function vMaster(){
   const T=api.tarefas().filter(t=>!t.done), P=api.processos().filter(p=>p.fase!=='Arquivamento');
   const fat=T.filter(t=>t.fatal===HOJE), late=T.filter(t=>status(t)==='late'), stag=P.filter(estagnado);
   const semTarefa=P.filter(p=>!T.some(t=>t.proc===p.id)&&!['Aguardando terceiro ou tribunal','Atendimentos','Administrativo interno','Voltou para a cobrança'].includes(p.etapa));
-  const team=Object.keys(USERS).filter(k=>!USERS[k].master);
+  const team=Object.keys(USERS).filter(k=>!USERS[k].master&&noEscopo(k));
   const rows=team.map(k=>{const ts=T.filter(t=>t.resp===k);return{k,hoje:ts.filter(t=>status(t)==='today').length,late:ts.filter(t=>status(t)==='late').length,fat:ts.filter(t=>t.fatal===HOJE).length,sem:ts.filter(t=>t.data<=addDU(5)).length,tot:ts.length}});
   const max=Math.max(1,...rows.map(r=>r.tot));
   const advs=team.filter(k=>USERS[k].adv);
   $('#view').innerHTML=`
-  <div class="ph"><div><div class="over">Painel master · ${fmtLong(HOJE)}</div><h2>O escritório hoje</h2><p>Pendências de todos, prazos do dia e processos parados. Base: espelho do ADVBOX de ${fmtSync(ultimaSync())}.</p></div><div class="sp"></div><button class="btn" id="goRep">${ic('report')}Extrair relatório</button></div>
+  <div class="ph"><div><div class="over">${PERFIL==='diretoria'?'Painel da diretoria':'Painel da equipe'} · ${fmtLong(HOJE)}</div><h2>${PERFIL==='diretoria'?'O escritório hoje':'Sua equipe hoje'}</h2><p>${PERFIL==='diretoria'?'Pendências de todos':'Pendências da sua equipe'}, prazos do dia e processos parados. Base: espelho do ADVBOX de ${fmtSync(ultimaSync())}.</p></div><div class="sp"></div><button class="btn" id="goRep">${ic('report')}Extrair relatório</button></div>
   <div class="grid g4" style="margin-bottom:16px">
     <div class="card kpi ${fat.length?'red':''}"><div class="lab">${ic('alert')}Prazos fatais hoje</div><div class="v">${fat.length}</div><div class="s">${advs.filter(a=>fat.some(t=>t.resp===a)).length} advogado(s) com prazo</div></div>
     <div class="card kpi ${late.length?'amb':''}"><div class="lab">${ic('clock')}Tarefas atrasadas</div><div class="v">${late.length}</div><div class="s">em toda a equipe</div></div>
@@ -804,7 +883,7 @@ function vMaster(){
 
 let AG_ALL=false, AG_OFF=0;
 function vAgenda(){
-  const u=who(),master=USERS[ME].master;
+  const u=who(),master=VE_EQUIPE();
   const mon=new Date(TODAY);mon.setDate(mon.getDate()-((mon.getDay()+6)%7)+AG_OFF*7);
   const days=[...Array(5)].map((_,i)=>{const d=new Date(mon);d.setDate(d.getDate()+i);return iso(d)});
   const T=api.tarefas().filter(t=>!t.done&&(AG_ALL||t.resp===u));
@@ -842,7 +921,7 @@ function vProcessos(){
 
 let TF='abertas', T_ALL=false;
 function vTarefas(){
-  const u=who(),master=USERS[ME].master;
+  const u=who(),master=VE_EQUIPE();
   let T=api.tarefas().filter(t=>T_ALL||t.resp===u);
   T=TF==='abertas'?T.filter(t=>!t.done):TF==='concluidas'?T.filter(t=>t.done):T;
   T.sort((a,b)=>a.data<b.data?-1:1);
@@ -956,7 +1035,7 @@ function openNew(kind,pre={}){
     <div class="sugg">${api.real?'<b>Grava direto no ADVBOX.</b> As tags vão nas anotações do cliente. Com #mensal, lembre de criar o card "Consultivo – nome" em Consultoria / Atendimentos (R-21).':'<b>Depois de salvar:</b> com assessoria mensal (#mensal), o sistema sugere criar o card permanente "Consultivo – nome" em Consultoria / Atendimentos (R-21).'}</div>
     <div class="foot"><button type="button" class="btn" data-close2>Cancelar</button><button class="btn pri solid">${api.real?'Gravar no ADVBOX':'Salvar cliente'}</button></div></form>`}
   if(kind==='processo'){const g=pre.grupo||'A';h=`<div class="mh"><h3>Novo processo</h3><button class="icobtn" data-close aria-label="Fechar">${ic('x')}</button></div>
-    <form id="fN"><div class="field"><label class="f">Cliente</label><select class="inp" name="cli" required>${opt(api.clientes().map(c=>[c.id,c.nome]),pre.cli)}</select></div>
+    <form id="fN"><div class="field"><label class="f">Cliente</label><select class="inp" name="cli" required>${opt(api.db.clientes.map(c=>[c.id,c.nome]),pre.cli)}</select></div>
     ${api.real?`<div class="field"><label class="f">Tipo de ação (grupo · tipo, do ADVBOX)</label><select class="inp" name="tipoReal" required>${opt(TIPOS_REAIS.map(t=>[t.id,(t.grupo?t.grupo+' · ':'')+t.nome]))}</select></div><input type="hidden" name="grupo" id="gSel" value="A"><select hidden id="tSel" name="tipo"></select>`:
     `<div class="row2"><div class="field"><label class="f">Grupo</label><select class="inp" name="grupo" id="gSel">${opt(Object.entries(GRUPOS).map(([k,v])=>[k,k+' · '+v]),g)}</select></div>
     <div class="field"><label class="f">Tipo de ação</label><select class="inp" name="tipo" id="tSel"></select></div></div>`}
@@ -978,13 +1057,13 @@ function openNew(kind,pre={}){
     <div class="field"><label class="chips"><label><input type="checkbox" name="agenda"><span>Lançar na agenda</span></label></label><div class="hint">Obrigatório para ligação, reunião, assembleia, audiência e aula (R-24).</div></div>
     <div class="field"><label class="f">Comentário (objeto concreto da tarefa)</label><textarea class="inp" name="obs"></textarea></div>
     <div class="foot"><button type="button" class="btn" data-close2>Cancelar</button><button class="btn pri solid">${api.real?'Lançar no ADVBOX':'Lançar tarefa'}</button></div></form>`}
-  m.innerHTML=h;m.classList.add('open');$('#scrim').classList.add('open');$('#newMenu').classList.remove('open');
+  pkUltCampo='';m.innerHTML=h;m.classList.add('open');$('#scrim').classList.add('open');$('#newMenu').classList.remove('open');
   m.querySelector('[data-close]').addEventListener('click',closeAll);m.querySelector('[data-close2]').addEventListener('click',closeAll);
   const f=$('#fN');
   if(kind==='cliente'){let tp='PJ';$('#tpSeg').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{tp=b.dataset.tp;$('#tpSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#docL').textContent=tp==='PF'?'CPF':'CNPJ';f.doc.placeholder=tp==='PF'?'000.000.000-00':'00.000.000/0000-00'}));
     f.addEventListener('submit',async e=>{e.preventDefault();const tags=[...f.querySelectorAll('[name=tag]:checked')].map(x=>x.value);
       if(api.real){await enviando(f,async()=>{const r=await api.grava('POST','/clientes',{name:f.nome.value.trim(),users_id:USERS[f.resp.value].advId,customers_origins_id:+f.origem.value,identification:f.doc.value.trim(),cellphone:f.contato.value.trim(),notes:tags.map(t=>'#'+t).join(' ')});
-        api.db.clientes.push({id:'C'+(novoId(r)||Date.now()),adv:novoId(r),nome:f.nome.value.trim(),doc:f.doc.value.trim(),tp,contato:f.contato.value.trim(),tags});closeAll();toast('Cliente gravado no ADVBOX.');go('clientes')});return}
+        api.db.clientes.push({meu:true,id:'C'+(novoId(r)||Date.now()),adv:novoId(r),nome:f.nome.value.trim(),doc:f.doc.value.trim(),tp,contato:f.contato.value.trim(),tags});closeAll();toast('Cliente gravado no ADVBOX.');go('clientes')});return}
       const c=api.addCliente({nome:f.nome.value.trim(),doc:f.doc.value.trim(),tp,contato:f.contato.value.trim(),tags});
       if(c.tags.includes('mensal'))api.addProcesso({cli:c.id,grupo:'E',tipo:'Atendimentos de assessoria mensal',fase:'Consultoria',etapa:'Atendimentos',resp:'controladoria',cnj:'—',pasta:''});
       closeAll();toast('Cliente cadastrado'+(c.tags.includes('mensal')?' e card de atendimentos criado.':'.'));go('clientes')})}
@@ -1018,6 +1097,51 @@ $('#q').addEventListener('input',()=>{if(CUR==='clientes')vClientes()});
 $('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){if(CUR!=='clientes')go('clientes');vClientes()}});
 
 /* =========================================================
+   10b. EQUIPES E PERFIS (só diretoria). Grava dados/equipes.js pela ponte.
+   ========================================================= */
+let EQD=null;
+const idDe=k=>USERS[k].advId||k;
+function vEquipes(){
+  if(!EQD){const E=window.PK_EQUIPES;EQD=E?{diretoria:[...(E.diretoria||[])],equipes:(E.equipes||[]).map(e=>({id:e.id,nome:e.nome,coord:[...e.coord],membros:[...e.membros]}))}
+    :{diretoria:Object.keys(USERS).filter(k=>USERS[k].papel==='Sócio'&&USERS[k].advId).map(idDe),equipes:[]}}
+  const pess=Object.keys(USERS).filter(k=>!USERS[k].master&&USERS[k].papel!=='Fora do cadastro de usuários'&&!/não identificado/.test(USERS[k].nome)).sort((a,b)=>USERS[a].nome.localeCompare(USERS[b].nome));
+  const chips=(g,i,lista,filtro)=>`<div class="chips">${pess.filter(filtro||(()=>true)).map(k=>`<label><input type="checkbox" data-g="${g}" data-i="${i}" value="${esc(idDe(k))}" ${lista.includes(idDe(k))?'checked':''}><span>${esc(USERS[k].nome)}</span></label>`).join('')}</div>`;
+  $('#view').innerHTML=`
+  <div class="ph"><div><div class="over">Equipes e perfis</div><h2>Quem vê o quê</h2><p>Colaborador vê só as próprias tarefas e processos. Coordenador vê tudo da equipe que coordena. Diretoria vê o escritório inteiro.</p></div><div class="sp"></div>
+    <button class="btn" id="eqNova">${ic('users')}Nova equipe</button><button class="btn pri solid" id="eqSalva">Salvar</button></div>
+  <div class="grid g2">
+    <div class="grid" style="align-content:start">
+      <div class="card"><h3>${ic('team')}Diretoria<span class="sp"></span><small>${EQD.diretoria.length} pessoa(s)</small></h3><p class="hint" style="margin-top:0">Você (master) e os sócios. Veem o painel geral, todas as equipes e esta tela.</p>${chips('dir',0,EQD.diretoria)}</div>
+      ${EQD.equipes.map((e,i)=>`<div class="card"><div style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><input class="inp" data-nome="${i}" value="${esc(e.nome)}" placeholder="Nome da equipe (ex.: Cível)" style="flex:1"><button class="btn sm" data-del="${i}">Excluir</button></div>
+        <label class="f">Coordenador(es)</label>${chips('coord',i,e.coord)}
+        <label class="f" style="margin-top:14px;display:block">Membros</label>${chips('memb',i,e.membros)}</div>`).join('')||`<div class="card"><div class="empty">Nenhuma equipe ainda. Use "Nova equipe".</div></div>`}
+    </div>
+    <div class="card" style="align-self:start"><h3>${ic('users')}Resultado<span class="sp"></span><small>como cada um entra</small></h3><div id="eqRes"></div></div>
+  </div>`;
+  const res=()=>{const EQ={diretoria:EQD.diretoria,equipes:EQD.equipes};
+    $('#eqRes').innerHTML=`<table><thead><tr><th>Pessoa</th><th>Perfil</th><th class="hide-m">Equipes</th></tr></thead><tbody>${pess.map(k=>{const pf=perfilCom(EQ,k),a=idDe(k);
+      const eqs=EQD.equipes.filter(e=>e.coord.includes(a)||e.membros.includes(a)).map(e=>(e.nome||'sem nome')+(e.coord.includes(a)?' (coord.)':''));
+      return `<tr style="cursor:default"><td>${esc(USERS[k].nome)}</td><td><span class="tag ${pf==='diretoria'?'blue':pf==='coordenador'?'amb':''}">${PERFIS[pf]}</span></td><td class="hide-m muted">${esc(eqs.join(', ')||'—')}</td></tr>`}).join('')}</tbody></table>`};
+  res();
+  const V=$('#view');
+  V.querySelectorAll('input[data-g]').forEach(c=>c.addEventListener('change',()=>{const id=isNaN(+c.value)?c.value:+c.value,i=+c.dataset.i;
+    const L=c.dataset.g==='dir'?EQD.diretoria:EQD.equipes[i][c.dataset.g==='coord'?'coord':'membros'];
+    const j=L.indexOf(id);if(c.checked&&j<0)L.push(id);if(!c.checked&&j>=0)L.splice(j,1);res();
+    if(c.dataset.g==='dir')V.querySelector('.card h3 small').textContent=EQD.diretoria.length+' pessoa(s)'}));
+  V.querySelectorAll('[data-nome]').forEach(x=>x.addEventListener('input',()=>{EQD.equipes[+x.dataset.nome].nome=x.value;res()}));
+  V.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{EQD.equipes.splice(+b.dataset.del,1);vEquipes()}));
+  $('#eqNova').addEventListener('click',()=>{EQD.equipes.push({id:'e'+Date.now().toString(36),nome:'',coord:[],membros:[]});vEquipes();const x=V.querySelectorAll('[data-nome]');x[x.length-1].focus()});
+  $('#eqSalva').addEventListener('click',async()=>{
+    if(EQD.equipes.some(e=>!e.nome.trim())){toast('Dê um nome a cada equipe antes de salvar.');return}
+    if(!api.real){toast('No esboço, com dados de exemplo, as equipes não são gravadas.');return}
+    const b=$('#eqSalva');b.disabled=true;b.textContent='Salvando…';
+    try{await api.grava('POST','/equipes',EQD);window.PK_EQUIPES=JSON.parse(JSON.stringify(EQD));PERFIL=perfilDe(ME);api.escopo=escopoDe(ME);
+      toast('Equipes salvas. Cada pessoa vê a mudança ao recarregar a página (F5).')}
+    catch(e){toast('Não salvou: '+e.message)}
+    finally{b.disabled=false;b.textContent='Salvar'}});
+}
+
+/* =========================================================
    11. SINCRONIZAÇÃO COM O ADVBOX (espelho diário às 19h)
    ========================================================= */
 const SYNC_HORA=19;
@@ -1043,7 +1167,7 @@ function linhaPrazo({t,ref}){const p=proc(t.proc);ref=ref||'';return{Vencimento:
   Tarefa:t.tipo,Cliente:cli(p.cli).nome,Processo:p.cnj,Fase:p.fase+' / '+p.etapa,Responsavel:USERS[t.resp].nome,Comentario:t.obs||''}}
 function dadosRel(){
   if(REP==='prazos'){const rows=prazosPend(REP_PER,REP_RESP).map(linhaPrazo);return{titulo:'Prazos pendentes',sub:perTxt()+(REP_RESP?' · '+USERS[REP_RESP].nome:' · toda a equipe'),grupos:[{nome:'',rows}]}}
-  if(REP==='painel'){const advs=Object.keys(USERS).filter(k=>USERS[k].adv&&(!REP_RESP||k===REP_RESP));
+  if(REP==='painel'){const advs=Object.keys(USERS).filter(k=>USERS[k].adv&&noEscopo(k)&&(!REP_RESP||k===REP_RESP));
     return{titulo:'Prazos pendentes por painel',sub:perTxt()+' · por advogado',grupos:advs.map(a=>({nome:USERS[a].nome+' · '+USERS[a].papel,rows:prazosPend(REP_PER,a).map(linhaPrazo).map(({Responsavel,...r})=>r)})).filter(g=>g.rows.length||REP_RESP)}}
   const c=cli(REP_CLI),ps=api.processos().filter(p=>p.cli===REP_CLI&&p.fase!=='Arquivamento');
   return{titulo:'Relatório de acompanhamento',sub:c.nome+' · posição em '+fmt(HOJE)+'/'+HOJE.slice(0,4),cliente:true,
@@ -1056,7 +1180,7 @@ function tabelaHTML(rows){if(!rows.length)return'<p class="muted" style="margin:
 
 function vRelatorios(){
   if(!REP_CLI)REP_CLI=(api.clientes().find(c=>!c.tags.includes('interno')&&!c.tags.includes('lead'))||{}).id;
-  const D=dadosRel(),master=USERS[ME].master||USERS[ME].papel==='Controladoria';
+  const D=dadosRel(),master=VE_EQUIPE();
   const cards=[['prazos','alert','Prazos pendentes','Lista do escritório inteiro ou de uma pessoa, por período.'],['painel','users','Prazos por painel','O que está aberto no painel de cada advogado, separado por pessoa.'],['cliente','file','Para o cliente','Situação de cada processo em linguagem do cliente, sem nomes internos.']];
   $('#view').innerHTML=`
   <div class="ph"><div><div class="over">Relatórios</div><h2>Extração de relatórios</h2><p>Escolha o relatório, ajuste o filtro e exporte em PDF (impressão) ou planilha.</p></div></div>
@@ -1064,7 +1188,7 @@ function vRelatorios(){
   <div class="card">
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;position:relative;z-index:1">
       ${REP!=='cliente'?`<div><label class="f">Período</label><div class="seg">${[['hoje','Hoje'],['5','5 du'],['30','30 du'],['todos','Todos']].map(([k,l])=>`<button class="${REP_PER===k?'on':''}" data-per="${k}">${l}</button>`).join('')}</div></div>
-      ${master?`<div style="min-width:220px"><label class="f">${REP==='painel'?'Advogado':'Responsável'}</label><select class="inp" id="repResp"><option value="">${REP==='painel'?'Todos os advogados':'Toda a equipe'}</option>${Object.keys(USERS).filter(k=>!USERS[k].master&&(REP!=='painel'||USERS[k].adv)).map(k=>`<option value="${k}" ${REP_RESP===k?'selected':''}>${esc(USERS[k].nome)}</option>`).join('')}</select></div>`:''}`
+      ${master?`<div style="min-width:220px"><label class="f">${REP==='painel'?'Advogado':'Responsável'}</label><select class="inp" id="repResp"><option value="">${REP==='painel'?'Todos os advogados':'Toda a equipe'}</option>${Object.keys(USERS).filter(k=>!USERS[k].master&&noEscopo(k)&&(REP!=='painel'||USERS[k].adv)).map(k=>`<option value="${k}" ${REP_RESP===k?'selected':''}>${esc(USERS[k].nome)}</option>`).join('')}</select></div>`:''}`
       :`<div style="min-width:320px"><label class="f">Cliente</label><select class="inp" id="repCli">${api.clientes().filter(c=>!c.tags.includes('interno')).map(c=>`<option value="${c.id}" ${REP_CLI===c.id?'selected':''}>${esc(c.nome)}</option>`).join('')}</select></div>`}
       <span style="flex:1"></span>
       <button class="btn" id="repCsv">${ic('sheet')}Planilha</button>
@@ -1108,6 +1232,113 @@ function exportPDF(){const D=dadosRel();const w=window.open('','_blank');if(!w){
    ========================================================= */
 api.load();
 if(api.real){const d=document.querySelector('.demo');d.innerHTML='<b style="color:var(--ink2)">Dados reais do ADVBOX</b>, espelho de '+esc(fmtSync(ultimaSync()))+'.'+(window.PK_ACESSOS?'<br>Entre com o seu login (nome.sobrenome ou o e-mail do ADVBOX) e a senha que recebeu.':'<br>Usuário: nome.sobrenome (ex.: <code>gabriel.manganelli</code>) ou <code>master</code>. Senha provisória: <code>pk2027</code>.')}
+/* =========================================================
+   13. ASSISTENTE PK: ajuda de preenchimento, por tela e por campo.
+   Funciona sem internet: o conteúdo abaixo segue o workflow (R-xx) e as regras do ADVBOX.
+   ========================================================= */
+const AJ_TELA={
+  master:['Painel','Comece pelo cartão vermelho de <b>prazos fatais de hoje</b>. Depois veja os painéis por advogado: <b>Abrir painel</b> mostra o dia daquela pessoa.','<b>Estagnados</b> são cards parados na coluna além do limite do workflow (R-28).','<b>Sem tarefa aberta</b> lista processos que precisam da próxima tarefa lançada (R-19).'],
+  dia:['Meu dia','Aqui ficam só as suas tarefas: <b>Hoje</b> junta as de hoje e as atrasadas, com o prazo fatal primeiro.','Para concluir uma tarefa, conclua no ADVBOX. O espelho das 19h atualiza esta tela.','Clique num processo parado para abrir a ficha e mover o card ou registrar andamento.'],
+  agenda:['Agenda','Mostra a semana: vermelho é prazo fatal, dourado é audiência, verde é reunião.','Use <b>Anterior</b> e <b>Próxima</b> para trocar de semana. Clique num compromisso para abrir o processo.'],
+  processos:['Processos','Um card por processo, em colunas por fase. <b>Meus</b> filtra os seus.','Clique no card para ver as tarefas, mover de coluna ou registrar andamento. O card pode pular colunas e ir direto para o entrave atual.'],
+  tarefas:['Tarefas','Quem conclui lança a próxima (R-19). Ao lançar, use o comentário para dizer o objeto concreto da tarefa.','<b>Sem data no ADVBOX</b> são tarefas lançadas sem data: corrija no ADVBOX.'],
+  clientes:['Clientes','Digite na busca do topo para achar pelo nome ou pelo CPF/CNPJ.','<b>Novo cliente</b> grava direto no ADVBOX. As tags (#mensal, #avulso…) vão nas anotações.'],
+  relatorios:['Relatórios','Escolha o relatório, o período e a pessoa. <b>Planilha</b> baixa em CSV para o Excel; <b>PDF</b> abre a impressão com o timbre.','O relatório <b>para o cliente</b> não mostra nomes internos nem comentários.'],
+  equipes:['Equipes e perfis','Marque quem é da <b>diretoria</b>. Crie as equipes, escolha o coordenador e os membros.','O quadro <b>Resultado</b> mostra como cada um vai entrar. Clique em <b>Salvar</b> no PC do Gabriel; os outros veem ao recarregar (F5).'],
+  workflow:['Workflow e fases','Referência das fases, colunas e limites de dias de cada coluna.']
+};
+const AJ_CAMPO={
+  'cliente.nome':'Nome completo ou razão social, igual ao documento. Condomínio: "Condomínio Residencial …".',
+  'cliente.doc':'CPF para pessoa física, CNPJ para jurídica. Pode digitar com ou sem pontos.',
+  'cliente.contato':'Celular com DDD, por exemplo (51) 99999-0000.',
+  'cliente.origem':'Como o cliente chegou ao escritório. É a mesma lista do ADVBOX.',
+  'cliente.resp':'Quem atende esse cliente no ADVBOX.',
+  'cliente.tag':'#mensal para assessoria mensal (crie também o card "Consultivo – nome", R-21). #avulso para serviço pontual. #sindico, #rescindido, #adverso conforme o caso.',
+  'processo.cli':'O cliente precisa já estar no ADVBOX. Se não estiver, cadastre o cliente antes.',
+  'processo.tipoReal':'Grupo e tipo de ação do ADVBOX. O grupo define o fluxo e a primeira tarefa.',
+  'processo.fase':'Lead entra em Marketing / Novo lead. Processo judicial novo, em Judicial.',
+  'processo.etapa':'A coluna do entrave atual. Pode pular colunas.',
+  'processo.resp':'Advogado responsável pelo processo no ADVBOX.',
+  'processo.cnj':'Número CNJ com 20 dígitos, se já houver. Deixe vazio em lead e consultivo.',
+  'processo.pasta':'Identificação da pasta, por exemplo BL 02 UNI 304.',
+  'tarefa.proc':'O processo em que a tarefa entra. Só aparecem os que você pode ver.',
+  'tarefa.tipo':'Escolha no catálogo. O quadro abaixo mostra o prazo padrão e a tarefa seguinte.',
+  'tarefa.resp':'Quem vai executar. A tarefa aparece no painel dessa pessoa.',
+  'tarefa.data':'O dia em que a tarefa deve ser feita. Não é o prazo fatal.',
+  'tarefa.fatal':'Preencha só quando houver prazo legal ou judicial. É o que acende o alerta vermelho no painel.',
+  'tarefa.hora':'Hora do compromisso. Use junto com "Lançar na agenda".',
+  'tarefa.agenda':'Marque para ligação, reunião, assembleia, audiência e aula (R-24).',
+  'tarefa.obs':'Diga o objeto concreto: o que fazer, com que documento, e o que falta.'
+};
+const AJ_FAQ=[
+  ['Como concluo uma tarefa?','Por enquanto, no ADVBOX: a API dele não tem rota para concluir. A conclusão aparece aqui depois do espelho das 19h.','concluir terminar finalizar baixa feita'],
+  ['Lancei uma tarefa e não aparece para o colega. Por quê?','O que você grava vai na hora para o ADVBOX e aparece na sua tela. Nos outros computadores, a lista se atualiza no espelho das 19h.','aparece atualiza sumiu colega espelho'],
+  ['Qual a diferença entre data da tarefa e prazo fatal?','A data é quando fazer. O prazo fatal é o limite legal ou judicial, e é ele que acende o alerta vermelho no painel.','prazo fatal data diferenca vencimento'],
+  ['Quando marco "Lançar na agenda"?','Em ligação, reunião, assembleia, audiência e aula (R-24). Coloque também a hora.','agenda hora reuniao audiencia'],
+  ['Por que não consigo gravar?','A gravação no ADVBOX funciona no PC do Gabriel, onde fica a ponte. Nos outros computadores o sistema só consulta.','gravar erro ponte nao grava salvar'],
+  ['Como movo um card de coluna?','Abra o processo (clique no card) e use <b>Mover</b>. Vai direto para o ADVBOX.','mover coluna etapa card fase'],
+  ['Como registro um andamento?','Abra o processo e use <b>Registrar andamento</b>. Entra no histórico do card no ADVBOX com a data de hoje.','andamento historico registrar'],
+  ['O que é processo estagnado?','Card parado na mesma coluna além do limite do workflow (R-28). A contagem começou em 23/12/2026.','estagnado parado limite dias'],
+  ['Como tiro um relatório para o cliente?','Em <b>Relatórios</b>, escolha "Para o cliente", selecione o cliente e clique em PDF ou Planilha.','relatorio cliente pdf planilha exportar'],
+  ['Esqueci a senha.','Peça ao master uma senha nova. Ela é gerada no PC do Gabriel.','senha esqueci login acesso'],
+  ['O que cada perfil vê?','Colaborador: só as próprias tarefas e processos. Coordenador: tudo da equipe que coordena. Diretoria: o escritório inteiro.','perfil coordenador diretoria colaborador equipe ver'],
+  ['Como troco para o modo dia ou noite?','No botão de sol e lua, no topo. A escolha fica salva neste computador.','modo tema dia noite escuro claro']
+];
+const BOCA={normal:'M19 34 Q26 39 33 34',feliz:'M17 32 Q26 43 35 32',surpresa:'M23 35 Q26 31 29 35 Q26 39 23 35',triste:'M19 37 Q26 32 33 37',sono:'M21 35 Q26 36 31 35'};
+const pkBot=$('#pkBot'),pkFala=$('#pkFala'),pkAj=$('#pkAjuda');
+let PK_DICAS=localStorage.getItem('pk_dicas')!=='0', pkHumor='normal', pkUlt=Date.now(), pkCampo=null, pkUltCampo='', pkResp=null;
+const semAcB=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function humor(h,ms){pkHumor=h;const b=$('#pkBoca');b.setAttribute('d',BOCA[h]);pkBot.classList.toggle('feliz',h==='feliz');pkBot.classList.toggle('sono',h==='sono');
+  clearTimeout(humor._t);if(ms)humor._t=setTimeout(()=>humor('normal'),ms)}
+function reage(tipo){pkBot.classList.remove('pula','treme');void pkBot.offsetWidth;pkBot.classList.add(tipo);setTimeout(()=>pkBot.classList.remove(tipo),800)}
+function fala(txt,ms=4500){pkFala.innerHTML=txt;pkFala.classList.add('on');clearTimeout(fala._t);fala._t=setTimeout(()=>pkFala.classList.remove('on'),ms)}
+/* olhos seguem o mouse (ou o campo em foco) */
+function olhar(x,y){const r=pkBot.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=x-cx,dy=y-cy,d=Math.hypot(dx,dy)||1,k=Math.min(1,d/220);
+  const tx=dx/d*2.6*k,ty=dy/d*3*k;['pkP1','pkP2'].forEach(id=>$('#'+id).style.transform=`translate(${tx}px,${ty}px)`)}
+document.addEventListener('mousemove',e=>{if(pkHumor==='sono')humor('normal');pkUlt=Date.now();if(!pkCampo)olhar(e.clientX,e.clientY)},{passive:true});
+setInterval(()=>{if(!pkBot.classList.contains('on'))return;if(Date.now()-pkUlt>45000&&pkHumor==='normal')humor('sono')},5000);
+(function pisca(){setTimeout(()=>{if(pkHumor!=='sono'){pkBot.classList.add('pisca');setTimeout(()=>pkBot.classList.remove('pisca'),140)}pisca()},2600+Math.random()*3600)})();
+pkBot.addEventListener('mouseenter',()=>{if(pkHumor!=='surpresa')humor('feliz',1500)});
+/* reage ao que acontece na tela: toast de erro, de sucesso */
+new MutationObserver(()=>{const t=$('#toast');if(!t.classList.contains('on'))return;const m=semAcB(t.textContent);
+  if(/nao |erro|recus|escolha|sem cadastro|por enquanto/.test(m)){humor('surpresa',2200);reage('treme')}
+  else if(/gravad|lancad|salv|cadastrad|concluida|movid/.test(m)){humor('feliz',2200);reage('pula')}}).observe($('#toast'),{attributes:true,attributeFilter:['class']});
+/* campo em foco: olha para ele e, com dicas ligadas, explica */
+document.addEventListener('focusin',e=>{const el=e.target;if(!el.closest||!el.closest('#fN'))return;const form=($('#modal h3')||{}).textContent||'';
+  const tipo=/cliente/i.test(form)?'cliente':/processo/i.test(form)?'processo':/tarefa/i.test(form)?'tarefa':'';const chave=tipo+'.'+(el.name||'');
+  const r=el.getBoundingClientRect();pkCampo=el;pkUltCampo=chave;olhar(r.left+r.width/2,r.top+r.height/2);
+  if(AJ_CAMPO[chave]){if(pkAj.classList.contains('on'))montaAjuda();else if(PK_DICAS)fala(AJ_CAMPO[chave],6000)}});
+document.addEventListener('focusout',()=>{pkCampo=null});
+function contexto(){const m=$('#modal');if(m.classList.contains('open')){const t=($('#modal h3')||{}).textContent||'';return{nome:t,tipo:/cliente/i.test(t)?'cliente':/processo/i.test(t)?'processo':/tarefa/i.test(t)?'tarefa':''}}
+  if($('#drawer').classList.contains('open'))return{nome:'Ficha do processo',drawer:true};return{nome:(AJ_TELA[CUR]||['Sistema PK'])[0],tela:CUR}}
+function montaAjuda(){const c=contexto();let dicas=[];
+  if(c.tipo){const foco=pkUltCampo.startsWith(c.tipo+'.')?pkUltCampo:'';dicas=Object.entries(AJ_CAMPO).filter(([k])=>k.startsWith(c.tipo+'.')).map(([k,v])=>[k,v]);
+    if(foco){dicas.sort((a,b)=>(b[0]===foco)-(a[0]===foco));dicas=dicas.slice(0,3)}else dicas=dicas.slice(0,4);
+    dicas=dicas.map(([k,v])=>{const el=$('#fN [name="'+k.split('.')[1]+'"]');const rot=el&&el.closest('.field')&&el.closest('.field').querySelector('label.f');const nome={agenda:'Lançar na agenda',tag:'Tags'}[k.split('.')[1]]||(rot?rot.textContent:k.split('.')[1]);return`<b>${esc(nome)}:</b> ${v}`});
+    dicas.push('<span class="muted">Clique num campo do formulário e eu explico aquele campo aqui.</span>')}
+  else if(c.drawer)dicas=['<b>Mover</b> leva o card para outra coluna no ADVBOX.','<b>Registrar andamento</b> entra no histórico do card com a data de hoje.','<b>Nova tarefa</b> abre o lançamento já com este processo.'];
+  else dicas=(AJ_TELA[c.tela]||[,'Use o menu à esquerda para navegar.']).slice(1);
+  pkAj.innerHTML=`<h3>${ic('help')} Assistente PK</h3><div class="ctx">Você está em: ${esc(c.nome)}</div>
+    <ul>${dicas.map(d=>`<li>${d}</li>`).join('')}</ul>
+    <input class="inp" id="pkBusca" placeholder="Pergunte, por exemplo: como concluo uma tarefa?" autocomplete="off">
+    <div id="pkRes">${pkResp?`<div class="resp">${pkResp}</div>`:''}</div>
+    <div class="faq" id="pkFaq">${AJ_FAQ.slice(0,6).map((f,i)=>`<button data-faq="${i}">${f[0]}</button>`).join('')}</div>
+    <div class="rodape"><label class="chips" style="margin:0"><label><input type="checkbox" id="pkDicas" ${PK_DICAS?'checked':''}><span>Dicas ao preencher</span></label></label><span class="sp" style="flex:1"></span><button class="btn sm" id="pkFecha">Fechar</button></div>`;
+  const busca=$('#pkBusca');
+  busca.addEventListener('input',()=>{const q=semAcB(busca.value).split(/\W+/).filter(w=>w.length>2);
+    const lista=q.length?AJ_FAQ.map((f,i)=>({i,p:q.filter(w=>semAcB(f[0]+' '+f[2]).includes(w)).length})).filter(x=>x.p).sort((a,b)=>b.p-a.p).map(x=>x.i):AJ_FAQ.slice(0,6).map((_,i)=>i);
+    $('#pkFaq').innerHTML=lista.length?lista.slice(0,6).map(i=>`<button data-faq="${i}">${AJ_FAQ[i][0]}</button>`).join(''):'<div class="muted" style="font-size:13px;padding:8px 2px">Não achei essa dúvida aqui. Pergunte à controladoria ou ao master.</div>';ligaFaq()});
+  busca.addEventListener('keydown',e=>{if(e.key==='Enter'){const b=$('#pkFaq [data-faq]');b&&b.click()}});
+  const ligaFaq=()=>$('#pkFaq').querySelectorAll('[data-faq]').forEach(b=>b.addEventListener('click',()=>{const f=AJ_FAQ[+b.dataset.faq];pkResp=`<b>${f[0]}</b><br>${f[1]}`;$('#pkRes').innerHTML=`<div class="resp">${pkResp}</div>`;humor('feliz',1500)}));ligaFaq();
+  $('#pkDicas').addEventListener('change',e=>{PK_DICAS=e.target.checked;localStorage.setItem('pk_dicas',PK_DICAS?'1':'0')});
+  $('#pkFecha').addEventListener('click',()=>{pkAj.classList.remove('on')});
+}
+pkBot.addEventListener('click',()=>{const abre=!pkAj.classList.contains('on');pkFala.classList.remove('on');
+  if(abre){pkResp=null;montaAjuda();pkAj.classList.add('on');humor('feliz',1200);reage('pula')}else pkAj.classList.remove('on')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pkAj.classList.contains('on')){pkAj.classList.remove('on');e.stopPropagation()}},true);
+function pkLigar(){pkBot.classList.add('on');const n=USERS[ME]&&!USERS[ME].master||USERS[ME]&&USERS[ME].advId?USERS[ME].nome.split(' ')[0]:'';
+  if(!sessionStorage.getItem('pk_oi')){sessionStorage.setItem('pk_oi','1');setTimeout(()=>{humor('feliz',2000);reage('pula');fala(`Olá${n?', '+esc(n):''}! Sou o assistente do Sistema PK. Clique em mim quando precisar de ajuda para preencher.`,6000)},900)}}
+
 const saved=sessionStorage.getItem('pk_me');if(saved&&USERS[saved]&&(!REAL||window.PK_ACESSOS)){const a=sessionStorage.getItem('pk_adv');if(saved==='master'&&a&&USERS['u'+a])masterComo(+a);login(saved)}
 window.pkReset=()=>{api.reset();location.reload()}; // console: pkReset() volta aos dados de exemplo
 </script>
