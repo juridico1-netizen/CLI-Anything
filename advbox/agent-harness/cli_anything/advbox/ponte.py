@@ -17,7 +17,7 @@ Rotas (JSON):
   GET  /msg/ler?c=<id>&depois=<n>
   POST /msg/enviar               {c, texto}
   POST /msg/lido                 {c, ate}
-  GET  /prazos/lista, POST /prazos/{lancar,descartar,vincular,conferido}: conferência dos prazos propostos (prazos/rotas.py)
+  GET  /prazos/lista, POST /prazos/{lancar,descartar,vincular,conferido,vencimento}: conferência dos prazos propostos (prazos/rotas.py)
 Header X-PK-Token: sessão aberta em /entrar. Identifica quem grava e quem escreve mensagem.
 Header X-PK-Chave: aceito só neste PC (127.0.0.1), para uso sem login; da rede, só com token.
 """

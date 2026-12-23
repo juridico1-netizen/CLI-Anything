@@ -181,6 +181,42 @@ def pronta(tmp_path, monkeypatch):
     return fl, cad, pid
 
 
+def test_delegacao_trabalhista(tmp_path):
+    """Procedimento de 11/11/2026: despacho também pede a verificação de embargos, com o prazo dela; defesa em D-5."""
+    c = next(x["id"] for x in CASOS if ".5.04." in x["processo"])
+    cad = M.Cadastro(espelho())
+    ps = M.propor(inti(c), tri("manifestacao", "x", 15), cad, REGRAS, HOJE)
+    assert [p["tarefa"] for p in ps] == ["[Trabalhista] Elaboração de manifestação",
+                                         "[Trabalhista] Verificar necessidade | Opor embargos de declaração"]
+    assert ps[1]["fatal"] < ps[0]["fatal"]
+    dois = tri("manifestacao", "x", 15)
+    dois["providencias"] += tri("decisao", "x")["providencias"]
+    assert sum("embargos" in p["tarefa"] for p in M.propor(inti(c), dois, cad, REGRAS, HOJE)) == 1
+    fl = F.Fila(tmp_path / "p.db")
+    fl.guarda([inti(c)])
+    ids = fl.triar(c, tri("citacao", "x", 15), cad, REGRAS, HOJE)
+    d = fl.lista()[0]["propostas"][1]
+    assert d["tarefa"] == "[Trabalhista] Elaboração de defesa" and {"vencimento", "prazo fatal"} <= set(d["falta"])
+    assert fl.vencimento_para(ids[1], "2027-03-12", HOJE) == "2027-03-05"
+    assert fl.vencimento_para(ids[0], "2027-03-12", HOJE) is None
+
+
+def test_coluna_do_card():
+    e = espelho()
+    def move(*tipos):
+        t = tri(tipos[0], "x", 15)
+        for x in tipos[1:]:
+            t["providencias"] += tri(x, "x", 15)["providencias"]
+        return {p["mover_para"] for p in M.propor(inti("c01"), t, M.Cadastro(e), REGRAS, HOJE)}
+    for p in e["processos"]:
+        p["stages_id"] = 103  # outra fase, mesma lógica
+    assert move("prazo_adverso") == {104}
+    assert move("prazo_adverso", "manifestacao") == {None}  # já está em Aguardando escritório
+    pid = next(p["id"] for p, c in zip(e["processos"], CASOS) if c["id"] == "c01")
+    e["tarefas"] = [{"lawsuits_id": pid, "task": "Outra", "date_deadline": "2027-02-20"}]
+    assert move("prazo_adverso") == {None}
+
+
 def test_tipo_criado_depois_da_proposta(tmp_path):
     e = espelho()
     tipos, e["settings"]["tasks"] = e["settings"]["tasks"], []

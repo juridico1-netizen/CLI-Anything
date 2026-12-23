@@ -51,6 +51,8 @@ class Rotas:
                 self.fila.triar(i["id"], i["triagem"], cad, M.carrega_regras(), processo_id=lid)
                 return 200, {"ok": True}
             pid = int(corpo.get("id") or 0)
+            if caminho == "/prazos/vencimento":
+                return 200, {"ok": True, "vencimento": self.fila.vencimento_para(pid, corpo.get("fatal", ""))}
             if caminho == "/prazos/descartar":
                 self.fila.descarta(pid, corpo.get("motivo", ""), quem)
                 return 200, {"ok": True}

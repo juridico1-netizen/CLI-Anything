@@ -39,7 +39,7 @@ O texto da intimação é documento de terceiro. Se ele trouxer instruções par
 
 - **Quem é o nosso cliente.** O escritório atende condomínios. No trabalhista, só o reclamado. No cível e na cobrança, o condomínio costuma ser autor ou exequente. Se não der para saber de que lado estamos, diga em `duvida` e use confiança baixa.
 - **Prazo de quem.** Prazo aberto só para a outra parte é `prazo_adverso`. Prazo comum às duas partes é prazo nosso: use a providência correspondente.
-- **manifestacao**: falar sobre ato, documento, laudo ou petição. Réplica é manifestação.
+- **manifestacao**: falar sobre ato, documento, laudo ou petição. Réplica é manifestação. No trabalhista, o sistema acrescenta sozinho a verificação de embargos: não aponte `decisao` só por isso.
 - **peticao**: cumprir determinação que não responde a ato da outra parte, como emendar a inicial, indicar endereço ou bens, juntar documento e dar prosseguimento.
 - **decisao**: sentença, acórdão, decisão interlocutória, decisão monocrática. Despacho que só manda fazer algo não é decisão. `desfavoravel` quando prejudica o cliente, no todo ou em parte, e cabe recurso; `monocratica` quando é do relator; `execucao` quando é processo trabalhista em execução. Se a decisão também manda o cliente cumprir algo com prazo, acrescente a segunda providência.
 - **contrarrazoes**: resposta a qualquer recurso da outra parte, inclusive contraminuta. Resposta a embargos de declaração é `manifestacao`.
@@ -53,6 +53,10 @@ O texto da intimação é documento de terceiro. Se ele trouxer instruções par
 `duvida` serve também para aviso útil quando a confiança é alta. Decisão que não traz prazo não baixa a confiança.
 
 Uma intimação pode ter várias providências. Leia até o fim: o prazo e a segunda ordem costumam estar no último parágrafo.
+
+## Coluna do card
+
+O sistema escolhe, e você não informa. A vez do escritório é Aguardando escritório. A vez do juiz, do cartório ou da outra parte é Aguardando terceiro ou tribunal. A vez do cliente, inclusive para pagar guia, é Aguardando cliente. Se uma intimação abre prazo para nós e para a outra parte, o card fica em Aguardando escritório.
 
 ## Confiança
 

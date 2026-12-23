@@ -126,6 +126,9 @@ class Cadastro:
 
 
 # ---------------- propostas ----------------
+ESCRITORIO = "Aguardando escritório"
+
+
 def ramo(intimacao: dict, processo: dict | None) -> tuple[str, str, str]:
     trib, uf, r = C.tribunal_do_cnj(intimacao.get("processo", ""))
     trib = intimacao.get("tribunal") or trib
@@ -173,6 +176,11 @@ def propor(intimacao: dict, triagem: dict, cad: Cadastro, regras: dict, hoje: da
     for tipo, rx in SINAIS.items():
         if tipo not in tipos and re.search(rx, texto):
             comuns.append(f"O texto parece tratar também de “{regras['providencias'][tipo]['nome'].lower()}”, que o agente não apontou.")
+    # O card fica numa coluna só: havendo trabalho do escritório na intimação, é Aguardando escritório.
+    colunas = [c for p in triagem["providencias"] if (c := regras["providencias"][p["tipo"]].get("coluna"))]
+    coluna = ESCRITORIO if ESCRITORIO in colunas else next(iter(colunas), None)
+    if coluna != ESCRITORIO and proc and any(t.get("date_deadline") for t in cad.pendentes.get(proc["id"], [])):
+        coluna = None  # ainda há prazo aberto no processo: não tira o card da coluna atual
     saida = []
     for p in triagem["providencias"]:
         regra = regras["providencias"][p["tipo"]]
@@ -201,16 +209,18 @@ def propor(intimacao: dict, triagem: dict, cad: Cadastro, regras: dict, hoje: da
                                       norm(f"{intimacao.get('orgao', '')} {intimacao.get('texto', '')[:600]}") else rm]
         ordem = [t for t in regra["tarefas"][rm] if _cond(t, p)]
         for t in ordem:
+            if t.get("prazo_legal") == "embargos" and any(x["tarefa"] == t["tarefa"] for x in saida):
+                continue  # despacho e decisão na mesma intimação: uma verificação basta
             al, bl = list(alertas), list(bloqueios)
             exige_fatal = False
             fatal, memoria = None, ""
             pr = p.get("prazo")
             # Numa decisão cada recurso tem o seu prazo; o do texto (se houver) é o de cumprir, não o de recorrer.
-            usa_lei = t.get("prazo_legal") and (p["tipo"] == "decisao" or not pr)
+            usa_lei = t.get("prazo_legal") and (p["tipo"] == "decisao" or t.get("prazo_proprio") or not pr)
             if t.get("fatal") and usa_lei:
                 n, artigo = lei[t["prazo_legal"]]
                 pr = {"n": n, "unidade": "dias_uteis"}
-                al.append(f"Prazo de {n} dias úteis tirado da lei ({artigo}), porque a intimação não o informa: confira.")
+                al.append(f"Prazo de {n} dias úteis tirado da lei ({artigo}), sem indicação na intimação: confira.")
             elif t.get("fatal") and pr and not _numero_no_trecho(pr["n"], p["trecho"]):
                 al.append(f"O prazo de {pr['n']} dias não aparece no trecho citado: confira.")
             if t.get("fatal") and pr and p["tipo"] != "citacao":
@@ -251,12 +261,12 @@ def propor(intimacao: dict, triagem: dict, cad: Cadastro, regras: dict, hoje: da
                       ] if proc else []
             if iguais:
                 al.append("Já existe tarefa pendente deste tipo no processo: veja se não é a mesma.")
-            destino = cad.etapa_da_fase(proc, regra["coluna"]) if proc and regra.get("coluna") else None
+            destino = cad.etapa_da_fase(proc, coluna) if proc and coluna else None
             saida.append({**base, "tarefa": t["tarefa"], "tasks_id": tid,
                           "vencimento": venc.isoformat() if venc else None, "fatal": fatal.isoformat() if fatal else None,
                           "hora": ev.get("hora") if t.get("agenda") else None, "responsavel": resp,
                           "comentario": comentario(p["objeto"], intimacao), "agenda": bool(t.get("agenda")),
-                          "exige_fatal": exige_fatal, "mover_para": destino if proc and destino != proc.get("stages_id") else None,
+                          "antes_do_fatal": t["vencimento"].get("antes_do_fatal"), "exige_fatal": exige_fatal, "mover_para": destino if proc and destino != proc.get("stages_id") else None,
                           "memoria": memoria, "alertas": al, "bloqueios": bl})
     return saida
 

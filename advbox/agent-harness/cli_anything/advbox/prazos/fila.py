@@ -108,6 +108,21 @@ class Fila:
             raise ValueError("proposta não encontrada")
         return r
 
+    def vencimento_para(self, pid: int, fatal: str, hoje: date | None = None) -> str | None:
+        """Vencimento interno quando a pessoa preenche ou corrige o prazo fatal (defesa em D-5, por exemplo)."""
+        with closing(self._c()) as c:
+            r = self._pega(c, pid)
+        n = json.loads(r["dados"]).get("antes_do_fatal")
+        if n is None:
+            return None
+        i = self.intimacao(r["intimacao"])
+        trib, uf, _ = C.tribunal_do_cnj(i.get("processo", ""))
+        cal, f, hoje = C.Calendario(i.get("tribunal") or trib, uf), C.le_data(fatal), hoje or date.today()
+        v = cal.soma(f, -n) if n else f
+        if v < hoje:
+            v = cal.proximo(hoje, processual=False)
+        return min(v, max(f, hoje)).isoformat()
+
     def descarta(self, pid: int, motivo: str, quem: str):
         if not str(motivo or "").strip():
             raise ValueError("diga o motivo do descarte")

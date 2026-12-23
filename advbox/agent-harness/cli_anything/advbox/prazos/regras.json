@@ -1,11 +1,11 @@
 {
- "_leia": "O que lançar em cada providência. Origem: Manual de execução das tarefas no ADVBOX, Versão 3 (28/10/2026), seções 7.1 (cível e cobrança) e 8.3 (trabalhista). Os POPs entram aqui: cada POP novo muda ou acrescenta uma providência, com a fonte indicada. Depois de editar, rode: cli-anything-advbox prazos regras",
- "versao": "Manual V3, 28/10/2026",
+ "_leia": "O que lançar em cada providência. Origem: Manual de execução das tarefas no ADVBOX, Versão 3 (28/10/2026), seções 7.1 (cível e cobrança) e 8.3 (trabalhista); no trabalhista, o Procedimento de delegação de tarefas (e-mail de 11/11/2026) prevalece onde difere; colunas pela regra geral de 23/12/2026 (vez do escritório, Aguardando escritório; do juiz ou da outra parte, Aguardando terceiro ou tribunal; do cliente, inclusive pagamento, Aguardando cliente). Cada POP novo muda ou acrescenta uma providência, com a fonte indicada. Depois de editar, rode: cli-anything-advbox prazos regras",
+ "versao": "Manual V3 (28/10/2026), delegação trabalhista (11/11/2026) e regra de colunas (23/12/2026)",
  "providencias": {
   "manifestacao": {
    "nome": "Manifestar sobre ato do processo",
    "quando": "O juiz manda a parte se manifestar sobre documento, laudo, proposta, petição da outra parte ou outro ato. Réplica também.",
-   "fonte": "Manual V3, 7.1 e 8.3",
+   "fonte": "Manual V3, 7.1; delegação trabalhista de 11/11/2026",
    "coluna": "Aguardando escritório",
    "tarefas": {
     "civel": [
@@ -26,6 +26,15 @@
        "sem_prazo": 3
       },
       "fatal": true
+     },
+     {
+      "tarefa": "[Trabalhista] Verificar necessidade | Opor embargos de declaração",
+      "vencimento": {
+       "dias_uteis": 1
+      },
+      "fatal": true,
+      "prazo_legal": "embargos",
+      "prazo_proprio": true
      }
     ]
    }
@@ -61,7 +70,7 @@
   "decisao": {
    "nome": "Decisão, sentença ou acórdão",
    "quando": "Toda intimação de decisão. Marque desfavoravel quando prejudica o cliente e cabe recurso, monocratica quando é do relator, execucao quando o processo trabalhista está em execução.",
-   "fonte": "Manual V3, 7.1 e 8.3",
+   "fonte": "Manual V3, 7.1; delegação trabalhista de 11/11/2026",
    "coluna": "Aguardando escritório",
    "tarefas": {
     "civel": [
@@ -119,7 +128,7 @@
       "se": "execucao"
      },
      {
-      "tarefa": "[Processual] Comunicação de decisão ao cliente",
+      "tarefa": "[Trabalhista] Comunicação de decisão ao cliente",
       "vencimento": {
        "dias_uteis": 2
       }
@@ -373,7 +382,7 @@
    "nome": "Só ciência",
    "quando": "A intimação pede apenas ciência, sem providência.",
    "fonte": "Manual V3, 7.1 e 8.3",
-   "coluna": null,
+   "coluna": "Aguardando escritório",
    "tarefas": {
     "civel": [
      {
@@ -399,7 +408,7 @@
    "nome": "Prazo da outra parte",
    "quando": "A intimação abre prazo para a outra parte. O prazo informado é o dela.",
    "fonte": "Manual V3, 7.1 e 8.3",
-   "coluna": null,
+   "coluna": "Aguardando terceiro ou tribunal",
    "tarefas": {
     "civel": [
      {
@@ -424,7 +433,7 @@
   "citacao": {
    "nome": "Citação",
    "quando": "O cliente foi citado e se abre prazo de defesa.",
-   "fonte": "Manual V3, 7.1, 8.3 e 8.4",
+   "fonte": "Manual V3, 7.1; delegação trabalhista de 11/11/2026",
    "coluna": "Aguardando escritório",
    "tarefas": {
     "civel": [
@@ -441,6 +450,13 @@
       "tarefa": "[Trabalhista] Análise da defesa",
       "vencimento": {
        "dias_uteis": 1
+      },
+      "fatal": true
+     },
+     {
+      "tarefa": "[Trabalhista] Elaboração de defesa",
+      "vencimento": {
+       "antes_do_fatal": 5
       },
       "fatal": true
      }

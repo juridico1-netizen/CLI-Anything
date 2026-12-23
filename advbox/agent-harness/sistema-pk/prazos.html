@@ -121,6 +121,10 @@ function proposta(p,g){
     el('div',{className:'acoes'},el('button',{className:'btn p',disabled:!p.lawsuits_id||!p.tasks_id},'Lançar no ADVBOX'),descartar,
       p.mover_nome&&el('label',{},el('input',{type:'checkbox',name:'mover',checked:true}),'Mover o card para '+p.mover_nome.charAt(0)+p.mover_nome.slice(1).toLowerCase()),
       el('span',{className:'msg',role:'alert'}))].filter(Boolean));
+  // Mudou o prazo fatal: refaz o vencimento interno, a não ser que a pessoa já o tenha escolhido à mão.
+  if(p.antes_do_fatal!=null){let manual=false;box.vencimento.addEventListener('input',e=>{if(e.isTrusted)manual=true});
+    box.fatal.addEventListener('change',async()=>{const f=box.fatal.value;if(!f||manual)return;
+      try{const r=await chama('POST','/prazos/vencimento',{id:p.id,fatal:f});if(r.vencimento&&!manual&&box.fatal.value===f){box.vencimento.value=r.vencimento;box.vencimento.dispatchEvent(new Event('input'))}}catch(e){alertaEm(box,e)}})}
   box.onsubmit=async ev=>{ev.preventDefault();const b=$('.btn.p',box);b.disabled=true;$('.acoes .msg',box).textContent='';
     try{await enviar(false)}catch(e){
       if(e.repetida&&await pergunta('Lançar mesmo assim?',e.message,{ok:'Lançar outra'})){try{await enviar(true);return}catch(e2){e=e2}}
