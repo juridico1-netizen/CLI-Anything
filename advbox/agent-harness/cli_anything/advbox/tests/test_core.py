@@ -256,3 +256,16 @@ def test_ponte_login_e_mensagens(tmp_path):
     # gravação no ADVBOX com token identifica a pessoa; sem token nem chave, recusa
     assert chama("POST", "/equipes", {"equipes": []}, tok=caio)[0] == 403
     srv.shutdown()
+
+
+def test_mirror_atendimentos_so_coluna_atendimentos():
+    from datetime import date
+    from cli_anything.advbox import advbox_cli
+    class B:
+        chamadas = []
+        def movements(self, lid):
+            self.chamadas.append(lid)
+            return {"data": [{"date": "2026-12-20 10:00:00", "description": "[Atendimento · WhatsApp · 15 min] x"}, {"date": "2020-01-01", "description": "velho"}]}
+    b = B()
+    r = advbox_cli.atendimentos(b, [{"id": 1, "stage": "ATENDIMENTOS"}, {"id": 2, "stage": "Aguardando escritório"}], date(2026, 12, 23))
+    assert b.chamadas == [1] and r == {"1": [{"date": "2026-12-20", "description": "[Atendimento · WhatsApp · 15 min] x"}]}

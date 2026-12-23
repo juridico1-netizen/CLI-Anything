@@ -294,6 +294,7 @@ def mirror(out_dir, past, future):
         pasta = Path(out_dir)
         (pasta / "historico").mkdir(parents=True, exist_ok=True)
         data["etapa_desde"] = etapa_desde(pasta / "etapas.json", data["processos"], hoje.isoformat())
+        data["atendimentos"] = atendimentos(b, data["processos"], hoje)
         texto = json.dumps(data, ensure_ascii=False, default=str)
         (pasta / "historico" / f"{hoje.isoformat()}.json").write_text(texto, encoding="utf-8")
         tmp = pasta / "espelho.js.tmp"
@@ -302,6 +303,24 @@ def mirror(out_dir, past, future):
         return {"ok": True, "pasta": str(pasta), "clientes": len(data["clientes"]),
                 "processos": len(data["processos"]), "tarefas_pendentes": len(data["tarefas"])}
     out(run(_go))
+
+
+def atendimentos(b, processos: list, hoje: date, dias: int = 400) -> dict:
+    """Andamentos dos cards da coluna Atendimentos (Consultoria): é onde o consultivo registra cada atendimento.
+    Um GET por card, só nessa coluna, e só o último ano e pouco, para o espelho não crescer demais."""
+    corte = (hoje - timedelta(days=dias)).isoformat()
+    out = {}
+    for p in processos:
+        if str(p.get("stage", "")).strip().lower() != "atendimentos":
+            continue
+        try:
+            ms = items(b.movements(p["id"]))
+        except AdvboxError:
+            continue
+        out[str(p["id"])] = [{"date": str(m.get("date") or m.get("created_at") or "")[:10],
+                              "description": m.get("description") or m.get("title") or m.get("text") or ""}
+                             for m in ms if str(m.get("date") or m.get("created_at") or "")[:10] >= corte]
+    return out
 
 
 def etapa_desde(arq: Path, processos: list, hoje: str) -> dict:
