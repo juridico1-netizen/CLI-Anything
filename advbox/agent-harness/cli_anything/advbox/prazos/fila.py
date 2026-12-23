@@ -87,7 +87,7 @@ class Fila:
         return ids
 
     # ---------- propostas ----------
-    def lista(self, status=("proposta", "conferir", "lancando")) -> list[dict]:
+    def lista(self, status=("proposta", "conferir", "lancando"), cad=None) -> list[dict]:
         with closing(self._c()) as c:
             rs = c.execute(f"select p.*, i.dados as idados, i.triagem as itri from propostas p join intimacoes i on i.id=p.intimacao "
                            f"where p.status in ({','.join('?' * len(status))}) order by i.data, i.id, p.id", tuple(status)).fetchall()
@@ -96,6 +96,8 @@ class Fila:
             g = saida.setdefault(r["intimacao"], {"intimacao": json.loads(r["idados"]),
                                                   "confianca": (json.loads(r["itri"] or "{}")).get("confianca"), "propostas": []})
             d = json.loads(r["dados"])
+            if cad:
+                d = M.acha_tipo(d, cad)
             g["propostas"].append({**d, "id": r["id"], "status": r["status"], "advbox_id": r["advbox_id"], "erro": r["erro"],
                                    "quem": r["quem"], "quando": r["quando"], "falta": falta(d)})
         return list(saida.values())
@@ -123,7 +125,7 @@ class Fila:
             r = self._pega(c, pid)
             if r["status"] != "proposta":
                 raise ValueError("esta proposta já foi tratada: atualize a tela")
-            d = {**json.loads(r["dados"]), **{k: (mudancas[k] or None) for k in EDITAVEIS if k in mudancas}}
+            d = {**M.acha_tipo(json.loads(r["dados"]), cad), **{k: (mudancas[k] or None) for k in EDITAVEIS if k in mudancas}}
             valida(d, cad)
             c.execute("update propostas set status='lancando', dados=?, quem=?, quando=? where id=?",
                       (json.dumps(d, ensure_ascii=False), quem, M.agora(), pid))

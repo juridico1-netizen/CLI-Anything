@@ -31,7 +31,7 @@ class Rotas:
         try:
             if metodo == "GET" and caminho == "/prazos/lista":
                 cad = self.cadastro()
-                grupos = self.fila.lista()
+                grupos = self.fila.lista(cad=cad)
                 for g in grupos:
                     ids = {p["lawsuits_id"] for p in g["propostas"] if p["lawsuits_id"]}
                     g["processos"] = [resumo(p) for p in ([cad.processos[i] for i in ids if i in cad.processos]

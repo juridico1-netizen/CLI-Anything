@@ -30,7 +30,8 @@ SINAIS = {
 
 def norm(s) -> str:
     s = unicodedata.normalize("NFD", str(s or "").lower())
-    return re.sub(r"\s+", " ", "".join(c for c in s if unicodedata.category(c) != "Mn")).strip()
+    s = re.sub(r"\s+", " ", "".join(c for c in s if unicodedata.category(c) != "Mn")).strip()
+    return s.replace("renunicia", "renuncia")  # o catálogo do ADVBOX tem "CIÊNCIA COM RENÚNICIA"
 
 
 def carrega_regras(arq=None) -> dict:
@@ -238,7 +239,7 @@ def propor(intimacao: dict, triagem: dict, cad: Cadastro, regras: dict, hoje: da
                 al.append("Prazo curto: o vencimento ficou igual ao prazo fatal.")
             tid = cad.tarefa_id(t["tarefa"])
             if not tid:
-                bl.append(f"O tipo de tarefa “{t['tarefa']}” não existe no ADVBOX.")
+                bl.append(sem_tipo(t["tarefa"]))
             resp = controladoria if t.get("quem") == "controladoria" else (proc or {}).get("responsible_id")
             if not resp:
                 bl.append("Defina o responsável.")
@@ -258,6 +259,17 @@ def propor(intimacao: dict, triagem: dict, cad: Cadastro, regras: dict, hoje: da
                           "exige_fatal": exige_fatal, "mover_para": destino if proc and destino != proc.get("stages_id") else None,
                           "memoria": memoria, "alertas": al, "bloqueios": bl})
     return saida
+
+
+def sem_tipo(tarefa: str) -> str:
+    return f"O tipo de tarefa “{tarefa}” não existe no ADVBOX."
+
+
+def acha_tipo(d: dict, cad: Cadastro) -> dict:
+    """A proposta pode ser mais antiga que o tipo de tarefa: procura de novo no espelho atual."""
+    if d.get("tarefa") and not d.get("tasks_id") and (tid := cad.tarefa_id(d["tarefa"])):
+        return {**d, "tasks_id": tid, "bloqueios": [b for b in d.get("bloqueios") or [] if b != sem_tipo(d["tarefa"])]}
+    return d
 
 
 def comentario(objeto: str, intimacao: dict) -> str:

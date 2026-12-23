@@ -181,6 +181,20 @@ def pronta(tmp_path, monkeypatch):
     return fl, cad, pid
 
 
+def test_tipo_criado_depois_da_proposta(tmp_path):
+    e = espelho()
+    tipos, e["settings"]["tasks"] = e["settings"]["tasks"], []
+    fl = F.Fila(tmp_path / "p.db")
+    fl.guarda([inti("c14")])
+    fl.triar("c14", tri("ciencia", "Ficam as partes cientificadas"), M.Cadastro(e), REGRAS)
+    antes = fl.lista(cad=M.Cadastro(e))[0]["propostas"][0]
+    assert antes["tasks_id"] is None and "tipo de tarefa no ADVBOX" in antes["falta"]
+    # como está hoje no catálogo do escritório, com o erro de digitação
+    e["settings"]["tasks"] = [{**t, "task": t["task"].replace("RENÚNCIA", "RENÚNICIA")} for t in tipos]
+    p = fl.lista(cad=M.Cadastro(e))[0]["propostas"][0]
+    assert p["tasks_id"] and "tipo de tarefa no ADVBOX" not in p["falta"] and not any("não existe" in b for b in p["bloqueios"])
+
+
 def test_lanca_uma_vez(pronta):
     fl, cad, pid = pronta
     b = B()
