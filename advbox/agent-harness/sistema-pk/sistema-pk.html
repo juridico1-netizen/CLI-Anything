@@ -1497,18 +1497,19 @@ function ligaCaixaAgenda(k,depois){const b=$('#agCria');if(!b)return;b.addEventL
 
 /* --- atendimentos do consultivo: card do cliente em Consultoria / Atendimentos; cada atendimento é um andamento --- */
 const CANAIS=['WhatsApp','Ligação','Reunião','E-mail','Presencial'];
-const cardAtend=cid=>api.db.processos.find(p=>p.cli===cid&&p.etapa==='Atendimentos');
+/* POP 01, etapa 5: a pasta do mensal é "Atendimento consultivo <cliente>", tipo Outras demandas consultivas (convertida do processo do lead) */
+const cardAtend=cid=>api.db.processos.find(p=>p.cli===cid&&p.etapa==='Atendimentos')||api.db.processos.find(p=>p.cli===cid&&/atendimento consultivo/i.test(p.pasta||''));
 function atendimentosDe(p){const A=(window.ADVBOX_ESPELHO&&ADVBOX_ESPELHO.atendimentos)||{};const L=(p&&p.adv&&A[p.adv])||[];
   const loc=(api.db.atendLocais||[]).filter(a=>a.proc===p.id);
   return [...L.map(m=>{const d=String(m.date||m.created_at||'').slice(0,10),tx=limpaHtml(m.description||m.title||m.text||'');const g=tx.match(/^\[Atendimento · ([^·\]]+)(?: · (\d+) min)?\]\s*/);
     return{data:d,canal:g?g[1].trim():'',min:g&&g[2]?+g[2]:null,txt:g?tx.slice(g[0].length):tx}}),...loc].sort((a,b)=>a.data<b.data?1:-1)}
 const limpaHtml=s=>String(s||'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
-async function criarCardAtend(c){const st=ETAPA_ID['Consultoria|Atendimentos'];const tp=TIPOS_REAIS.find(t=>/assessoria|consult|atendiment/i.test(t.grupo+' '+t.nome))||TIPOS_REAIS[0];
+async function criarCardAtend(c){const st=ETAPA_ID['Consultoria|Atendimentos'];const tp=TIPOS_REAIS.find(t=>/outras demandas consultivas/i.test(t.nome))||TIPOS_REAIS.find(t=>/assessoria|consult|atendiment/i.test(t.grupo+' '+t.nome))||TIPOS_REAIS[0];
   if(!api.real)return api.addProcesso({cli:c.id,grupo:'E',tipo:'Atendimentos de assessoria mensal',fase:'Consultoria',etapa:'Atendimentos',resp:ME,cnj:'—',pasta:'ATENDIMENTOS'});
   if(!c.adv)throw new Error('Cliente sem cadastro no ADVBOX.');if(!st)throw new Error('Não achei a coluna Atendimentos no ADVBOX.');
   const U=USERS[ME].advId?USERS[ME]:USERS[Object.keys(USERS).find(k=>USERS[k].advId)];
-  const r=await api.grava('POST','/processos',{users_id:U.advId,customers_id:[c.adv],stages_id:st,type_lawsuits_id:tp.id,folder:'ATENDIMENTOS - '+semAc(c.nome).toUpperCase().slice(0,60)});
-  const p={id:'L'+(novoId(r)||Date.now()),adv:novoId(r),cli:c.id,grupo:tp.grupo,tipo:tp.nome,fase:'Consultoria',etapa:'Atendimentos',resp:ME,cnj:'—',pasta:'ATENDIMENTOS',dias:0};api.db.processos.push(p);api._m=null;return p}
+  const r=await api.grava('POST','/processos',{users_id:U.advId,customers_id:[c.adv],stages_id:st,type_lawsuits_id:tp.id,folder:'Atendimento consultivo '+c.nome});
+  const p={id:'L'+(novoId(r)||Date.now()),adv:novoId(r),cli:c.id,grupo:tp.grupo,tipo:tp.nome,fase:'Consultoria',etapa:'Atendimentos',resp:ME,cnj:'—',pasta:'Atendimento consultivo '+c.nome,dias:0};api.db.processos.push(p);api._m=null;return p}
 function blocoAtend(c){const p=cardAtend(c.id),L=p?atendimentosDe(p):[];
   return `<h3 style="font:600 15px var(--disp);margin:18px 0 6px;display:flex;align-items:center">Atendimentos<span style="flex:1"></span><small class="muted">${L.length} registrado(s)</small></h3>
   ${p?`<form id="fAt"><div class="row2"><div class="field"><label class="f">Canal</label><select class="inp" name="canal">${opt(CANAIS.map(x=>[x,x]),'WhatsApp')}</select></div>
