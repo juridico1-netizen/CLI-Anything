@@ -39,7 +39,7 @@ CAMPOS = {
 
 
 DATAS = ("start_date", "date_deadline", "end_date", "date")
-FORMATO_DATA = {"v": "iso"}  # "br" converte AAAA-MM-DD em DD/MM/AAAA (config DATA_FORMATO=br)
+FORMATO_DATA = {"v": "br"}  # o ADVBOX recusa AAAA-MM-DD ("Informe uma data válida"), conferido em 23/12/2026
 
 
 def filtra(tipo: str, corpo: dict) -> dict:

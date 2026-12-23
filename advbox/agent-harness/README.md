@@ -40,4 +40,4 @@ Rotas mapeadas a partir do conector oficial `n8n-nodes-advbox` 1.0.54; o formato
 
 ## Ponte de gravação
 
-`cli-anything-advbox serve --dados "\\servidor\pasta\Sistema PK\dados"` sobe a ponte na porta 8765 e grava `dados/ponte.js`, que a tela lê para saber onde gravar. Opcional no `config.env`: `PONTE_CHAVE=` (exige a chave nas gravações) e `DATA_FORMATO=br` (datas em DD/MM/AAAA, se o ADVBOX pedir).
+`cli-anything-advbox serve --dados "\\servidor\pasta\Sistema PK\dados"` sobe a ponte na porta 8765 e grava `dados/ponte.js`, que a tela lê para saber onde gravar. Opcional no `config.env`: `PONTE_CHAVE=` (exige a chave nas gravações) e `DATA_FORMATO=iso` (o padrão é br: o ADVBOX exige DD/MM/AAAA).

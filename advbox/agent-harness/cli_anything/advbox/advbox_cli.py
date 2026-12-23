@@ -361,7 +361,7 @@ def serve(porta, host, pasta_dados, log_path):
     """Ponte local: o Sistema PK grava no ADVBOX por aqui (o token fica neste PC)."""
     from .ponte import FORMATO_DATA, criar_servidor, escrever_config_tela, ip_local
     cfg = load_config(_state["config"])
-    FORMATO_DATA["v"] = cfg.get("DATA_FORMATO", "iso").lower()
+    FORMATO_DATA["v"] = cfg.get("DATA_FORMATO", "br").lower()
     chave = cfg.get("PONTE_CHAVE", "")
     if host not in ("127.0.0.1", "localhost") and not chave:
         click.echo("Erro: para abrir a ponte na rede, defina PONTE_CHAVE no config.env.", err=True)
