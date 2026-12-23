@@ -160,7 +160,7 @@ class AdvboxBackend:
 
     def task(self, tid):
         # GET /posts/{id} responde 401 mesmo com token válido (conferido em 23/12/2026).
-        raise AdvboxError("O ADVBOX não abre tarefa pelo número. Use: tasks list --lawsuit <processo>.")
+        raise AdvboxError("O ADVBOX não abre tarefa pelo número. Use: tasks list --lawsuit-id <processo>.")
 
     def create_task(self, **body):
         """POST /posts. Obrigatórios: from (id de quem lança), tasks_id (tipo), lawsuits_id,
