@@ -348,6 +348,31 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 #pkAjuda .resp{font-size:13px;line-height:1.55;padding:10px 12px;margin:6px 0 10px;border-radius:14px;background:var(--rail);border:1px solid var(--line)}
 #pkAjuda .rodape{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink3);margin-top:8px}
 @media (max-width:640px){#pkFala{right:90px;bottom:30px;max-width:200px}}
+/* ---------- Mensagens internas ---------- */
+.msgw{display:grid;grid-template-columns:300px 1fr;gap:16px;height:calc(100vh - 210px);min-height:440px}
+.msgl{padding:10px;overflow:auto}
+.msgl input{margin-bottom:8px}
+.msgl .cv{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:14px;cursor:pointer;transition:background .2s}
+.msgl .cv:hover{background:var(--rail)}.msgl .cv.on{background:var(--active)}
+.msgl .cv .t{flex:1;min-width:0}.msgl .cv b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msgl .cv span{display:block;font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msgl .grp{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink3);margin:12px 10px 4px}
+.av.dot{position:relative}.av.dot::after{content:"";position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:var(--ink3);border:2px solid var(--bg)}
+.av.dot.online::after{background:var(--ok)}
+.nl{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--acc);color:var(--accInk);font-size:11.5px;font-weight:700;display:grid;place-items:center}
+.msgt{display:flex;flex-direction:column;padding:0;overflow:hidden}
+.msgt .hd{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.msgt .hd b{font-size:15px}
+.msgt .bx{flex:1;overflow:auto;padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+.bb{max-width:72%;padding:8px 12px;border-radius:16px 16px 16px 4px;background:var(--rail);border:1px solid var(--line);font-size:13.5px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word;animation:bbIn .35s var(--spring)}
+.bb.eu{align-self:flex-end;border-radius:16px 16px 4px 16px;background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.bb .q{display:block;font-size:11px;opacity:.7;margin-top:3px}
+.bb .a{display:block;font-size:11.5px;font-weight:700;color:var(--accT);margin-bottom:2px}
+.dia-sep{align-self:center;font-size:11px;color:var(--ink3);margin:10px 0 4px}
+@keyframes bbIn{from{opacity:0;transform:translateY(8px) scale(.97)}}
+.msgt form{display:flex;gap:10px;padding:12px 92px 12px 14px;border-top:1px solid var(--line)}
+.msgt textarea{flex:1;height:44px;min-height:44px;max-height:140px;resize:none;padding:11px 12px}
+@media (max-width:860px){.msgw{grid-template-columns:1fr;height:auto}.msgt{height:70vh}}
 </style>
 <script>document.documentElement.dataset.theme=localStorage.getItem("pk_tema")||"noite"</script>
 </head>
@@ -595,7 +620,7 @@ const api={
   addTarefa(t){t.id='t'+Date.now();t.done=false;this.db.tarefas.push(t);this.save();return t}, // ADVBOX: POST /posts (confirmado)
   ponte(){const o=localStorage.getItem('pk_ponte');return o?JSON.parse(o):window.PK_PONTE},
   async grava(met,rota,corpo){const P=this.ponte();if(!P||!P.url)throw new Error('Ponte do ADVBOX não encontrada (dados/ponte.js). Ligue a ponte no PC do Gabriel.');
-    let r;try{r=await fetch(P.url+rota,{method:met,headers:{'Content-Type':'application/json','X-PK-Usuario':USERS[ME]?USERS[ME].nome:ME,...(P.chave?{'X-PK-Chave':P.chave}:{})},body:JSON.stringify(corpo)})}
+    let r;try{r=await fetch(P.url+rota,{method:met,headers:{'Content-Type':'application/json','X-PK-Usuario':USERS[ME]?USERS[ME].nome:ME,...(sessionStorage.getItem('pk_tok')?{'X-PK-Token':sessionStorage.getItem('pk_tok')}:{}),...(P.chave?{'X-PK-Chave':P.chave}:{})},body:JSON.stringify(corpo)})}
     catch(e){throw new Error('A ponte não respondeu em '+P.url+'. O PC do Gabriel está ligado?')}
     const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.erro||('Erro '+r.status));return j.advbox},
   toggle(id){const t=this.db.tarefas.find(x=>x.id===id);t.done=!t.done;this.save();return t},   // ADVBOX: concluir tarefa
@@ -682,6 +707,7 @@ const I={
   task:'<path d="m9 11 3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
   users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
   team:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/><path d="m9 12 2 2 4-4"/>',
+  chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12Z"/>',
   help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.3-2.4 3.8M12 17h.01"/>',
   gauge:'<path d="M12 14 16 9"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/>',
   flow:'<circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v3a3 3 0 0 0 3 3h6"/>',
@@ -744,6 +770,7 @@ $('#fLogin').addEventListener('submit',async e=>{
     if(!r||!USERS[k]||!(await confereSenha($('#lp').value,r))){$('#lerr').textContent='Usuário ou senha incorretos.';return}
     if(k==='master'&&r.advId&&USERS['u'+r.advId])masterComo(r.advId);
     sessionStorage.setItem('pk_adv',r.advId||'');
+    sessionStorage.setItem('pk_eu',r.login);ponteEntrar(r.login,$('#lp').value);
     $('#lerr').textContent='';login(k);return;
   }
   if(REAL){$('#lerr').textContent='Lista de logins não encontrada (dados/acessos.js). Avise o master.';return}
@@ -755,7 +782,7 @@ document.querySelectorAll('.demo button').forEach(b=>b.addEventListener('click',
 function login(u){ME=u;AS=null;sessionStorage.setItem('pk_me',u);PERFIL=perfilDe(u);api.escopo=escopoDe(u);api._m=null;$('#login').style.display='none';$('#app').style.display='block';
   const U=USERS[u];$('#meAv').textContent=U.ini;$('#meName').textContent=U.nome;$('#meRole').textContent=U.master?U.papel:U.papel+' · '+PERFIS[PERFIL];
   renderSync();buildNav();go(VE_EQUIPE()?'master':'dia');if(window.pkLigar)pkLigar()}
-$('#logout').addEventListener('click',()=>{sessionStorage.removeItem('pk_me');sessionStorage.removeItem('pk_adv');sessionStorage.removeItem('pk_oi');location.hash='';location.reload()});
+$('#logout').addEventListener('click',()=>{sessionStorage.removeItem('pk_me');sessionStorage.removeItem('pk_adv');sessionStorage.removeItem('pk_oi');sessionStorage.removeItem('pk_tok');sessionStorage.removeItem('pk_eu');location.hash='';location.reload()});
 
 /* =========================================================
    6. NAVEGAÇÃO
@@ -767,6 +794,7 @@ function buildNav(){
   const items=[];
   if(VE_EQUIPE())items.push(['master','gauge',PERFIL==='diretoria'?'Painel da diretoria':'Painel da equipe']);
   items.push(['dia','home','Meu dia',U.master?'':mine],['agenda','cal','Agenda'],['processos','kan','Processos'],['tarefas','task','Tarefas'],['clientes','users','Clientes'],['relatorios','report','Relatórios']);
+  if(api.real&&window.PK_ACESSOS)items.push(['msg','chat','Mensagens',MSG.naoLidas||'']);
   if(PERFIL==='diretoria')items.push(['equipes','team','Equipes e perfis']);
   let h='<span class="pill"></span>';items.forEach(([k,i,l,c])=>{h+=`<a data-go="${k}" class="${CUR===k?'on':''}">${ic(i)}<span class="lbl">${l}</span>${c?`<span class="cnt">${c}</span>`:''}</a>`});
   h+=`<div class="sep">Referência</div><a data-go="workflow">${ic('flow')}<span class="lbl">Workflow e fases</span></a>`;
@@ -778,7 +806,7 @@ function buildNav(){
 function go(v){if(v==='master'&&!VE_EQUIPE()||v==='equipes'&&PERFIL!=='diretoria')v='dia';CUR=v;buildNav();
   const va=$('#viewas');
   if(AS&&v!=='master'){va.classList.add('on');$('#viewasTxt').textContent='Você está vendo o painel de '+USERS[AS].nome+'.'}else va.classList.remove('on');
-  ({master:vMaster,dia:vDia,agenda:vAgenda,processos:vProcessos,tarefas:vTarefas,clientes:vClientes,workflow:vWorkflow,relatorios:vRelatorios,equipes:vEquipes}[v])();
+  ({master:vMaster,dia:vDia,agenda:vAgenda,processos:vProcessos,tarefas:vTarefas,clientes:vClientes,workflow:vWorkflow,relatorios:vRelatorios,equipes:vEquipes,msg:vMsg}[v])();
   anim();window.scrollTo(0,0)}
 /* animação de entrada: cartões sobem em cascata e os números contam */
 function anim(){
@@ -1233,6 +1261,57 @@ function exportPDF(){const D=dadosRel();const w=window.open('','_blank');if(!w){
 api.load();
 if(api.real){const d=document.querySelector('.demo');d.innerHTML='<b style="color:var(--ink2)">Dados reais do ADVBOX</b>, espelho de '+esc(fmtSync(ultimaSync()))+'.'+(window.PK_ACESSOS?'<br>Entre com o seu login (nome.sobrenome ou o e-mail do ADVBOX) e a senha que recebeu.':'<br>Usuário: nome.sobrenome (ex.: <code>gabriel.manganelli</code>) ou <code>master</code>. Senha provisória: <code>pk2027</code>.')}
 /* =========================================================
+   14. MENSAGENS INTERNAS (pela ponte no PC do Gabriel; ficam lá, fora da pasta compartilhada)
+   ========================================================= */
+const MSG={conv:[],aberta:'',msgs:{},ult:{},naoLidas:0,erro:'',timer:null,busca:''};
+async function ponteEntrar(login,senha){const P=api.ponte();if(!P||!P.url)return;
+  try{const r=await fetch(P.url+'/entrar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login,senha})});const j=await r.json();
+    if(r.ok&&j.token){sessionStorage.setItem('pk_tok',j.token);msgLigar()}}catch(e){MSG.erro='sem conexão'}}
+async function msgApi(met,rota,corpo){const P=api.ponte(),tok=sessionStorage.getItem('pk_tok');if(!P||!P.url||!tok)throw new Error('As mensagens precisam do PC do Gabriel ligado. Entre de novo no sistema.');
+  let r;try{r=await fetch(P.url+rota,{method:met,headers:{'Content-Type':'application/json','X-PK-Token':tok},body:corpo?JSON.stringify(corpo):undefined})}catch(e){throw new Error('O PC do Gabriel não respondeu. Ele está ligado?')}
+  const j=await r.json().catch(()=>({}));if(r.status===401)sessionStorage.removeItem('pk_tok');if(!r.ok)throw new Error(j.erro||('Erro '+r.status));return j}
+function msgLigar(){if(MSG.timer)return;msgCiclo();MSG.timer=setInterval(msgCiclo,5000)}
+async function msgCiclo(){
+  try{const j=await msgApi('GET','/msg/conversas');MSG.erro='';const antes=MSG.naoLidas;MSG.conv=j.conversas;
+    MSG.naoLidas=j.conversas.reduce((n,c)=>n+(c.id===MSG.aberta&&CUR==='msg'&&!document.hidden?0:c.nao_lidas),0);
+    if(MSG.naoLidas>antes){const c=j.conversas.find(c=>c.nao_lidas&&c.id!==MSG.aberta&&c.ultima);if(c&&window.fala){humor('feliz',2000);reage('pula');fala(`Mensagem nova de <b>${esc(titulo(c.ultima.nome))}</b>${c.tipo!=='pessoa'?' em '+esc(c.nome):''}: ${esc(c.ultima.texto.slice(0,80))}`,6000)}}
+    document.title=(MSG.naoLidas?'('+MSG.naoLidas+') ':'')+'Sistema PK';
+    const a=document.querySelector('#nav a[data-go="msg"]');if(a){let s=a.querySelector('.cnt');if(MSG.naoLidas){if(!s){s=document.createElement('span');s.className='cnt';a.appendChild(s)}s.textContent=MSG.naoLidas}else if(s)s.remove()}
+    if(CUR==='msg'){if(MSG.aberta)await msgPuxa();msgLista()}}
+  catch(e){MSG.erro=e.message;if(CUR==='msg')msgLista()}}
+async function msgPuxa(){const c=MSG.aberta,L=MSG.msgs[c]||(MSG.msgs[c]=[]);const j=await msgApi('GET','/msg/ler?c='+encodeURIComponent(c)+'&depois='+(L.length?L[L.length-1].id:0));
+  if(j.msgs.length){L.push(...j.msgs);msgThread(true);if(!document.hidden)msgApi('POST','/msg/lido',{c,ate:L[L.length-1].id}).catch(()=>{})}}
+const hm=t=>{const d=new Date(t*1000);return pad(d.getHours())+':'+pad(d.getMinutes())};
+function vMsg(){
+  $('#view').innerHTML=`<div class="ph"><div><div class="over">Mensagens</div><h2>Conversas da equipe</h2><p>Individual, por equipe e com o escritório todo. As mensagens ficam no PC do Gabriel, fora da pasta compartilhada.</p></div></div>
+  <div class="msgw"><div class="card msgl" id="msgL"></div><div class="card msgt" id="msgT"></div></div>`;
+  msgLista();msgThread();if(!sessionStorage.getItem('pk_tok'))MSG.erro='Entre de novo no sistema para usar as mensagens.';msgCiclo()}
+function msgLista(){const el=$('#msgL');if(!el)return;const q=semAc(MSG.busca);
+  const item=c=>`<div class="cv ${c.id===MSG.aberta?'on':''}" data-cv="${esc(c.id)}"><div class="av ${c.tipo==='pessoa'?'dot'+(c.online?' online':''):''}">${c.tipo==='geral'?ic('users','style="width:15px;height:15px"'):c.tipo==='equipe'?ic('team','style="width:15px;height:15px"'):esc(c.nome.split(' ').map(w=>w[0]).filter(Boolean).slice(0,2).join('').toUpperCase())}</div>
+    <div class="t"><b>${esc(c.tipo==='pessoa'?titulo(c.nome):c.nome)}</b><span>${c.ultima?esc((c.ultima.autor===sessionStorage.getItem('pk_eu')?'Você: ':'')+c.ultima.texto):c.tipo==='pessoa'?(c.online?'online agora':'—'):'—'}</span></div>${c.nao_lidas&&c.id!==MSG.aberta?`<span class="nl">${c.nao_lidas}</span>`:''}</div>`;
+  const C=MSG.conv.filter(c=>!q||semAc(c.nome).includes(q));
+  const pess=C.filter(c=>c.tipo==='pessoa').sort((a,b)=>(b.ultima?b.ultima.id:0)-(a.ultima?a.ultima.id:0)||b.online-a.online||a.nome.localeCompare(b.nome));
+  el.innerHTML=`<input class="inp" id="msgQ" placeholder="Procurar pessoa ou equipe" value="${esc(MSG.busca)}">${MSG.erro?`<div class="sugg" style="margin:6px 0">${esc(MSG.erro)}</div>`:''}
+    ${C.filter(c=>c.tipo!=='pessoa').length?'<div class="grp">Grupos</div>'+C.filter(c=>c.tipo!=='pessoa').map(item).join(''):''}
+    ${pess.length?'<div class="grp">Pessoas</div>'+pess.map(item).join(''):''}`;
+  const qi=$('#msgQ');qi.addEventListener('input',()=>{MSG.busca=qi.value;msgLista();const n=$('#msgQ');n.focus();n.setSelectionRange(n.value.length,n.value.length)});
+  el.querySelectorAll('[data-cv]').forEach(d=>d.addEventListener('click',async()=>{MSG.aberta=d.dataset.cv;msgLista();msgThread();try{await msgPuxa();const c=MSG.conv.find(x=>x.id===MSG.aberta);if(c)c.nao_lidas=0;msgCiclo()}catch(e){toast(e.message)}}))}
+function msgThread(soAnexa){const el=$('#msgT');if(!el)return;const c=MSG.conv.find(x=>x.id===MSG.aberta);
+  if(!c){el.innerHTML='<div class="empty" style="margin:auto;text-align:center">Escolha uma conversa à esquerda.</div>';return}
+  const eu=sessionStorage.getItem('pk_eu'),L=MSG.msgs[c.id]||[];let dia='';
+  const corpo=L.map(m=>{const d=iso(new Date(m.quando*1000));const sep=d!==dia?`<div class="dia-sep">${d===HOJE?'Hoje':fmtLong(d)}</div>`:'';dia=d;
+    return sep+`<div class="bb ${m.autor===eu?'eu':''}">${m.autor!==eu&&c.tipo!=='pessoa'?`<span class="a">${esc(titulo(m.nome))}</span>`:''}${esc(m.texto)}<span class="q">${hm(m.quando)}</span></div>`}).join('')||'<div class="empty" style="margin:auto">Nenhuma mensagem ainda. Diga oi.</div>';
+  if(soAnexa&&$('#msgBx')){const bx=$('#msgBx'),fim=bx.scrollHeight-bx.scrollTop-bx.clientHeight<80;bx.innerHTML=corpo;if(fim)bx.scrollTop=bx.scrollHeight;return}
+  el.innerHTML=`<div class="hd"><div class="av ${c.tipo==='pessoa'?'dot'+(c.online?' online':''):''}">${c.tipo==='pessoa'?esc(c.nome.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase()):ic(c.tipo==='geral'?'users':'team','style="width:15px;height:15px"')}</div><div><b>${esc(c.tipo==='pessoa'?titulo(c.nome):c.nome)}</b><div class="muted" style="font-size:12px">${c.tipo==='pessoa'?(c.online?'online agora':'offline'):c.tipo==='geral'?'todo o escritório':'equipe'}</div></div></div>
+    <div class="bx" id="msgBx">${corpo}</div>
+    <form id="msgF"><textarea class="inp" id="msgTx" placeholder="Escreva a mensagem. Enter envia, Shift+Enter quebra a linha." maxlength="2000"></textarea><button class="btn pri solid">Enviar</button></form>`;
+  const bx=$('#msgBx');bx.scrollTop=bx.scrollHeight;const tx=$('#msgTx');tx.focus();
+  tx.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#msgF').requestSubmit()}});
+  tx.addEventListener('input',()=>{tx.style.height='44px';tx.style.height=Math.min(140,tx.scrollHeight)+'px'});
+  $('#msgF').addEventListener('submit',async e=>{e.preventDefault();const t=tx.value.trim();if(!t)return;tx.value='';tx.style.height='44px';
+    try{await msgApi('POST','/msg/enviar',{c:c.id,texto:t});await msgPuxa()}catch(err){tx.value=t;toast('Não enviou: '+err.message)}})}
+
+/* =========================================================
    13. ASSISTENTE PK: ajuda de preenchimento, por tela e por campo.
    Funciona sem internet: o conteúdo abaixo segue o workflow (R-xx) e as regras do ADVBOX.
    ========================================================= */
@@ -1339,7 +1418,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pkAj.classList.cont
 function pkLigar(){pkBot.classList.add('on');const n=USERS[ME]&&!USERS[ME].master||USERS[ME]&&USERS[ME].advId?USERS[ME].nome.split(' ')[0]:'';
   if(!sessionStorage.getItem('pk_oi')){sessionStorage.setItem('pk_oi','1');setTimeout(()=>{humor('feliz',2000);reage('pula');fala(`Olá${n?', '+esc(n):''}! Sou o assistente do Sistema PK. Clique em mim quando precisar de ajuda para preencher.`,6000)},900)}}
 
-const saved=sessionStorage.getItem('pk_me');if(saved&&USERS[saved]&&(!REAL||window.PK_ACESSOS)){const a=sessionStorage.getItem('pk_adv');if(saved==='master'&&a&&USERS['u'+a])masterComo(+a);login(saved)}
+const saved=sessionStorage.getItem('pk_me');if(saved&&USERS[saved]&&(!REAL||window.PK_ACESSOS)){const a=sessionStorage.getItem('pk_adv');if(saved==='master'&&a&&USERS['u'+a])masterComo(+a);login(saved);if(sessionStorage.getItem('pk_tok'))msgLigar()}
 window.pkReset=()=>{api.reset();location.reload()}; // console: pkReset() volta aos dados de exemplo
 </script>
 </body>

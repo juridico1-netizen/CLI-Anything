@@ -211,3 +211,48 @@ def test_ponte_grava_equipes_validadas(tmp_path):
     d = json.loads(txt.split("=", 1)[1].rstrip().rstrip(";"))
     assert d["diretoria"] == [1, 2] and d["equipes"][0]["membros"] == [3, 4] and "<" not in d["equipes"][0]["nome"]
     srv.shutdown()
+
+
+def test_ponte_login_e_mensagens(tmp_path):
+    import threading, urllib.request, urllib.error
+    from cli_anything.advbox import acessos as A
+    from cli_anything.advbox.ponte import criar_servidor
+    us = [{"id": 1, "name": "Ana Souza"}, {"id": 2, "name": "Bia Lima"}, {"id": 3, "name": "Caio Dias"}]
+    d, novos = A.sincronizar(us, {"usuarios": []}); A.gravar(tmp_path / "acessos.js", d)
+    senha = {l: s for l, _, s in novos}
+    (tmp_path / "equipes.js").write_text('window.PK_EQUIPES = {"diretoria": [], "equipes": [{"id": "e1", "nome": "Cível", "coord": [1], "membros": [2]}]};')
+    b, _ = make({})
+    srv = criar_servidor(b, "127.0.0.1", 0, tmp_path / "g.log", chave="k", pasta_dados=tmp_path)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_address[1]}"
+
+    def chama(met, rota, corpo=None, tok=None):
+        h = {"Content-Type": "application/json", **({"X-PK-Token": tok} if tok else {})}
+        req = urllib.request.Request(url + rota, data=json.dumps(corpo).encode() if corpo is not None else None, method=met, headers=h)
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+
+    assert chama("POST", "/entrar", {"login": "ana.souza", "senha": "x"})[0] == 401
+    ana = chama("POST", "/entrar", {"login": "ana.souza", "senha": senha["ana.souza"]})[1]["token"]
+    caio = chama("POST", "/entrar", {"login": "caio.dias", "senha": senha["caio.dias"]})[1]["token"]
+    assert chama("GET", "/msg/conversas")[0] == 401
+    cs = {c["id"] for c in chama("GET", "/msg/conversas", tok=ana)[1]["conversas"]}
+    assert {"geral", "e:e1", "d:ana.souza|bia.lima"} <= cs
+    assert "e:e1" not in {c["id"] for c in chama("GET", "/msg/conversas", tok=caio)[1]["conversas"]}
+    assert chama("POST", "/msg/enviar", {"c": "d:ana.souza|bia.lima", "texto": "oi"}, tok=ana)[0] == 200
+    assert chama("GET", "/msg/ler?c=d:ana.souza|bia.lima", tok=caio)[0] == 403
+    assert chama("POST", "/msg/enviar", {"c": "e:e1", "texto": "x"}, tok=caio)[0] == 403
+    bia = chama("POST", "/entrar", {"login": "bia.lima", "senha": senha["bia.lima"]})[1]["token"]
+    c = next(x for x in chama("GET", "/msg/conversas", tok=bia)[1]["conversas"] if x["id"] == "d:ana.souza|bia.lima")
+    assert c["nao_lidas"] == 1
+    m = chama("GET", "/msg/ler?c=d:ana.souza|bia.lima", tok=bia)[1]["msgs"]
+    assert m[0]["texto"] == "oi" and m[0]["autor"] == "ana.souza"
+    chama("POST", "/msg/lido", {"c": "d:ana.souza|bia.lima", "ate": m[-1]["id"]}, tok=bia)
+    c = next(x for x in chama("GET", "/msg/conversas", tok=bia)[1]["conversas"] if x["id"] == "d:ana.souza|bia.lima")
+    assert c["nao_lidas"] == 0
+    # gravação no ADVBOX com token identifica a pessoa; sem token nem chave, recusa
+    assert chama("POST", "/equipes", {"equipes": []}, tok=caio)[0] == 403
+    srv.shutdown()

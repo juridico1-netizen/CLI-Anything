@@ -49,3 +49,11 @@ Rotas mapeadas a partir do conector oficial `n8n-nodes-advbox` 1.0.54; o formato
 As senhas novas vão só para `~/SistemaPK/senhas-iniciais.csv`, no PC local. Rodar de novo mantém as senhas
 existentes, cria as de quem entrou e desativa quem saiu do ADVBOX. Esqueceu a senha:
 `acessos redefinir --dados <pasta dados> <login>`.
+
+## Mensagens internas
+
+A ponte guarda as mensagens em `~/SistemaPK/mensagens.db` (SQLite, fora da pasta compartilhada).
+A tela abre uma sessão em `POST /entrar` com a mesma senha do Sistema PK e usa o token em todas as
+chamadas: quem escreve e quem grava no ADVBOX é sempre o login da sessão. Da rede, a ponte só aceita
+pedidos com token; a chave `PONTE_CHAVE` sozinha vale só no próprio PC. Para os outros computadores
+usarem, rode a ponte com `--host 0.0.0.0` e libere a porta 8765 no firewall só para a rede local.

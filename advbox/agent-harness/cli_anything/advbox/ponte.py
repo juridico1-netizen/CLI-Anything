@@ -12,8 +12,13 @@ Rotas (JSON):
   PUT  /processos/<id>/etapa     {stages_id}
   POST /andamentos               {lawsuit_id, date, description}
   POST /equipes                  {diretoria[], equipes[{nome, coord[], membros[]}]} -> grava dados/equipes.js
-Header X-PK-Usuario: quem está logado na tela (vai para o registro).
-Header X-PK-Chave: obrigatório quando PONTE_CHAVE está no config.env.
+  POST /entrar                   {login, senha} -> {token}: mesma senha do Sistema PK (dados/acessos.js)
+  GET  /msg/conversas            conversas do login, com não lidas e quem está online
+  GET  /msg/ler?c=<id>&depois=<n>
+  POST /msg/enviar               {c, texto}
+  POST /msg/lido                 {c, ate}
+Header X-PK-Token: sessão aberta em /entrar. Identifica quem grava e quem escreve mensagem.
+Header X-PK-Chave: aceito só neste PC (127.0.0.1), para uso sem login; da rede, só com token.
 """
 from __future__ import annotations
 
@@ -92,8 +97,12 @@ def gravar_equipes(pasta_dados: Path, dados: dict) -> None:
 
 
 def criar_servidor(b: AdvboxBackend, host: str, porta: int, log: Path, chave: str = "",
-                   pasta_dados: Path | None = None) -> ThreadingHTTPServer:
+                   pasta_dados: Path | None = None, msg_db: Path | None = None) -> ThreadingHTTPServer:
+    from urllib.parse import parse_qs, urlparse
+    from .mensagens import Caixa, Sessoes
     trava = threading.Lock()
+    sess = Sessoes(pasta_dados) if pasta_dados else None
+    caixa = Caixa(msg_db or Path(log).parent / "mensagens.db", sess) if sess else None
 
     def registra(usuario, acao, corpo, resultado):
         linha = json.dumps({"quando": datetime.now().isoformat(timespec="seconds"), "usuario": usuario, "acao": acao,
@@ -113,7 +122,7 @@ def criar_servidor(b: AdvboxBackend, host: str, porta: int, log: Path, chave: st
         def _cors(self):
             self.send_header("Access-Control-Allow-Origin", "null")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-PK-Usuario, X-PK-Chave")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-PK-Usuario, X-PK-Chave, X-PK-Token")
             self.send_header("Access-Control-Allow-Private-Network", "true")
 
         def _resp(self, cod, dados):
@@ -133,23 +142,82 @@ def criar_servidor(b: AdvboxBackend, host: str, porta: int, log: Path, chave: st
             self._cors()
             self.end_headers()
 
+        def _sessao(self):
+            return sess.quem(self.headers.get("X-PK-Token")) if sess else None
+
+        def _local(self):
+            return self.client_address[0] in ("127.0.0.1", "::1")
+
+        def _corpo(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > 64_000:
+                raise ValueError("pedido grande demais")
+            return json.loads(self.rfile.read(n) or b"{}")
+
         def do_GET(self):
-            if self.path.rstrip("/") == "/saude":
-                return self._resp(200, {"ok": True, "ponte": "Sistema PK", "chave": bool(chave)})
+            u = urlparse(self.path)
+            if u.path.rstrip("/") == "/saude":
+                return self._resp(200, {"ok": True, "ponte": "Sistema PK", "chave": bool(chave), "mensagens": bool(caixa)})
+            if u.path.startswith("/msg/"):
+                if not self._origem_ok():
+                    return self._resp(403, {"erro": "origem não permitida"})
+                s = self._sessao()
+                if not s or not caixa:
+                    return self._resp(401, {"erro": "entre de novo no Sistema PK"})
+                q = {k: v[0] for k, v in parse_qs(u.query).items()}
+                try:
+                    if u.path == "/msg/conversas":
+                        return self._resp(200, {"ok": True, "eu": s["login"], "conversas": caixa.resumo(s)})
+                    if u.path == "/msg/ler":
+                        return self._resp(200, {"ok": True, "msgs": caixa.ler(s, q.get("c", ""), int(q.get("depois") or 0))})
+                except PermissionError as e:
+                    return self._resp(403, {"erro": str(e)})
             self._resp(404, {"erro": "rota não existe"})
+
+        def _sem_advbox(self, caminho, corpo):
+            """Rotas que não falam com o ADVBOX: login e mensagens."""
+            if caminho == "/entrar":
+                if not sess:
+                    return self._resp(503, {"erro": "ponte sem pasta de dados"})
+                try:
+                    r = sess.entrar(self.client_address[0], corpo.get("login", ""), corpo.get("senha", ""))
+                except PermissionError as e:
+                    return self._resp(429, {"erro": str(e)})
+                return self._resp(200, {"ok": True, **r}) if r else self._resp(401, {"erro": "usuário ou senha incorretos"})
+            s = self._sessao()
+            if not s or not caixa:
+                return self._resp(401, {"erro": "entre de novo no Sistema PK"})
+            try:
+                if caminho == "/msg/enviar":
+                    return self._resp(200, {"ok": True, **caixa.enviar(s, corpo.get("c", ""), corpo.get("texto", ""))})
+                if caminho == "/msg/lido":
+                    caixa.marcar_lido(s, corpo.get("c", ""), int(corpo.get("ate") or 0))
+                    return self._resp(200, {"ok": True})
+            except PermissionError as e:
+                return self._resp(403, {"erro": str(e)})
+            except ValueError as e:
+                return self._resp(400, {"erro": str(e)})
+            return self._resp(404, {"erro": "rota não existe"})
 
         def _grava(self, metodo):
             if not self._origem_ok():
                 return self._resp(403, {"erro": "origem não permitida"})
-            if chave and self.headers.get("X-PK-Chave") != chave:
-                return self._resp(401, {"erro": "chave da ponte inválida"})
-            usuario = self.headers.get("X-PK-Usuario", "?")
+            caminho = self.path.rstrip("/")
             try:
-                n = int(self.headers.get("Content-Length") or 0)
-                corpo = json.loads(self.rfile.read(n) or b"{}")
+                corpo = self._corpo()
             except ValueError:
                 return self._resp(400, {"erro": "JSON inválido"})
-            caminho = self.path.rstrip("/")
+            if metodo == "POST" and (caminho == "/entrar" or caminho.startswith("/msg/")):
+                return self._sem_advbox(caminho, corpo)
+            s = self._sessao()
+            if s:
+                usuario = s["nome"] + " (" + s["login"] + ")"
+            elif self._local() and (not chave or self.headers.get("X-PK-Chave") == chave):
+                usuario = self.headers.get("X-PK-Usuario", "?")
+            else:
+                return self._resp(401, {"erro": "chave da ponte inválida" if self._local() else "entre de novo no Sistema PK"})
+            if caminho == "/equipes" and s and not (s["master"] or s.get("advId") in (sess.equipes().get("diretoria") or [])):
+                return self._resp(403, {"erro": "só a diretoria altera as equipes"})
             try:
                 if metodo == "POST" and caminho == "/tarefas":
                     acao, r = "tarefa", b.create_task(**filtra("tarefas", corpo))
