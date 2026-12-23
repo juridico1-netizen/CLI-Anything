@@ -112,6 +112,7 @@ def sincronizar(usuarios_adv: list, atual: dict, masters: set | None = None) -> 
             novos.append((login, u.get("name", ""), s))
             regs[k] = r
         r["nome"] = u.get("name", "")
+        r["socio"] = str(u.get("role", "")).upper() == "OWNER"
         if u.get("email"):
             r["email"] = sem_acento(u["email"])
         r["ativo"] = True

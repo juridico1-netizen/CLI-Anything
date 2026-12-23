@@ -31,6 +31,14 @@ class Sessoes:
     def acessos(self) -> list:
         return [r for r in A.ler(self.pasta / "acessos.js").get("usuarios", []) if r.get("ativo", True)]
 
+    def diretoria(self, s: dict) -> bool:
+        """Sem dados/equipes.js, os sócios do ADVBOX (role OWNER) são a diretoria, como na tela."""
+        if s["master"]:
+            return True
+        if not (self.pasta / "equipes.js").exists():
+            return s.get("socio", False)
+        return s.get("advId") in (self.equipes().get("diretoria") or [])
+
     def equipes(self) -> dict:
         arq = self.pasta / "equipes.js"
         if not arq.exists():
@@ -54,7 +62,7 @@ class Sessoes:
                 self.falhas[ip].append(agora)
             return None
         tok = secrets.token_urlsafe(24)
-        s = {"login": r["login"], "nome": r.get("nome") or r["login"], "advId": r.get("advId"),
+        s = {"login": r["login"], "nome": r.get("nome") or r["login"], "advId": r.get("advId"), "socio": bool(r.get("socio")),
              "master": bool(r.get("master") or r["login"] == "master"), "ate": agora + SESSAO_HORAS * 3600}
         with self.trava:
             self.tok[tok] = s
@@ -89,7 +97,7 @@ class Caixa:
     # -------- quem pode ver cada conversa --------
     def _equipes_de(self, s: dict) -> list:
         E = self.sess.equipes()
-        dire = s["master"] or s.get("advId") in (E.get("diretoria") or [])
+        dire = self.sess.diretoria(s)
         return [e for e in (E.get("equipes") or []) if dire or s.get("advId") in (e.get("coord") or []) + (e.get("membros") or [])]
 
     def conversas_de(self, s: dict) -> list:

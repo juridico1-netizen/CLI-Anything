@@ -216,7 +216,7 @@ def criar_servidor(b: AdvboxBackend, host: str, porta: int, log: Path, chave: st
                 usuario = self.headers.get("X-PK-Usuario", "?")
             else:
                 return self._resp(401, {"erro": "chave da ponte inválida" if self._local() else "entre de novo no Sistema PK"})
-            if caminho == "/equipes" and s and not (s["master"] or s.get("advId") in (sess.equipes().get("diretoria") or [])):
+            if caminho == "/equipes" and s and not sess.diretoria(s):
                 return self._resp(403, {"erro": "só a diretoria altera as equipes"})
             try:
                 if metodo == "POST" and caminho == "/tarefas":
