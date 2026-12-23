@@ -50,6 +50,7 @@ dialog{background:var(--solid);color:var(--ink);border:1px solid var(--line2);bo
 dialog::backdrop{background:rgba(0,0,0,.55)}
 dialog h2{margin:0 0 6px;font-size:17px}dialog .acoes{justify-content:flex-end}
 @media(max-width:720px){.grade{grid-template-columns:1fr 1fr}header .r{margin-left:0}}
+.ext{display:block;margin-top:4px;color:inherit;font-size:13px}
 </style>
 <script src="dados/ponte.js"></script>
 </head>
@@ -66,6 +67,9 @@ const URL_PONTE=(window.PK_PONTE||{}).url||'http://127.0.0.1:8765';
 let token=null,estado=null;
 try{token=sessionStorage.getItem('pk_tok')}catch(e){}
 const br=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
+// O navegador mostra a data no idioma dele (07/01 pode aparecer como 01/07). A linha por extenso tira a dúvida.
+const extenso=v=>{const d=v?new Date(v+'T12:00:00'):null;return d&&!isNaN(d)?d.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'short',year:'numeric'}):'sem data'};
+const campoData=a=>{const x=el('small',{className:'ext'},extenso(a.value)),c=el('input',{type:'date',...a});c.addEventListener('input',()=>{x.textContent=extenso(c.value)});return[c,x]};
 async function chama(metodo,rota,corpo){
   let r;try{r=await fetch(URL_PONTE+rota,{method:metodo,headers:{'Content-Type':'application/json',...(token?{'X-PK-Token':token}:{})},body:corpo?JSON.stringify(corpo):undefined})}
   catch(e){throw Object.assign(new Error('Sem contato com a ponte. Ela só funciona no computador em que está instalada, com ele ligado.'),{rede:true})}
@@ -107,8 +111,8 @@ function proposta(p,g){
     p.feito=true;conta()};
   box.append(...[el('h3',{},p.tarefa),
     el('div',{className:'grade'},
-      el('label',{},'Vencimento',el('input',{type:'date',name:'vencimento',value:p.vencimento||'',className:cls('vencimento')})),
-      el('label',{},'Prazo fatal',el('input',{type:'date',name:'fatal',value:p.fatal||'',className:cls('prazo fatal')})),
+      el('label',{},'Vencimento',...campoData({name:'vencimento',value:p.vencimento||'',className:cls('vencimento')})),
+      el('label',{},'Prazo fatal',...campoData({name:'fatal',value:p.fatal||'',className:cls('prazo fatal')})),
       p.agenda?el('label',{},'Hora',el('input',{type:'time',name:'hora',value:p.hora||'',className:cls('hora')})):el('span'),
       el('label',{},'Responsável',sel),
       el('label',{className:'w'},'Comentário',el('textarea',{name:'comentario',value:p.comentario||''}))),
