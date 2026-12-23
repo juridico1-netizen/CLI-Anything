@@ -57,3 +57,23 @@ A tela abre uma sessão em `POST /entrar` com a mesma senha do Sistema PK e usa 
 chamadas: quem escreve e quem grava no ADVBOX é sempre o login da sessão. Da rede, a ponte só aceita
 pedidos com token; a chave `PONTE_CHAVE` sozinha vale só no próprio PC. Para os outros computadores
 usarem, rode a ponte com `--host 0.0.0.0` e libere a porta 8765 no firewall só para a rede local.
+
+## Agente de prazos
+
+Intimação (DJEN por OAB, ou incluída à mão) → leitura pelo agente (`prazos/AGENTE.md`) → proposta de tarefa pelas regras do
+escritório (`prazos/regras.json`, hoje o Manual V3) → conferência em `sistema-pk/prazos.html` → gravação no ADVBOX.
+O agente nunca calcula data nem grava: a contagem é do código (`prazos/calendario.py`) e o lançamento exige login liberado.
+
+```
+cli-anything-advbox prazos oab RS12345 RS67890          # OABs acompanhadas
+cli-anything-advbox prazos conferentes nome.sobrenome    # quem lança, além da diretoria
+cli-anything-advbox prazos controladoria <id do usuário> # quem recebe as guias
+cli-anything-advbox prazos coletar --dias 3
+cli-anything-advbox --json prazos novas                  # o agente lê
+cli-anything-advbox prazos triar triagem.json --dados "<pasta dados>"
+cli-anything-advbox prazos correcoes                     # o que a controladoria mudou
+```
+
+POP novo: edite `prazos/regras.json` e rode `prazos regras --dados "<pasta dados>"`, que também confere se os nomes das tarefas
+existem no ADVBOX. Feriados e suspensões por tribunal ficam em `prazos/calendario.json`, sempre com a fonte.
+A fila fica em `~/SistemaPK/prazos.db`, no PC da ponte.

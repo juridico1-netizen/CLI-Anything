@@ -14,3 +14,5 @@ Use `cli-anything-advbox --json <comando>` e leia o JSON.
 - Espelho do Sistema PK: `mirror --out <pasta dados>`
 
 Regras do escritório: gravações (create, move, add-movement) só com o sim de quem pediu; prazo fatal vai no campo próprio (`--deadline`), objeto concreto no comentário.
+
+- Prazos das intimações: siga `cli_anything/advbox/prazos/AGENTE.md` (coletar, ler, `prazos triar`). O agente só propõe; quem lança é a controladoria, em `prazos.html`.

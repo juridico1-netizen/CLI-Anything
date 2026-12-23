@@ -1,0 +1,26 @@
+{
+  "_leia": "Dias sem expediente por tribunal. Feriados nacionais, Carnaval, Sexta-feira Santa, Corpus Christi e a suspensão de 20/12 a 20/01 já estão no código. Só inclua data com fonte oficial: feriado a mais empurra o prazo fatal para depois.",
+  "tribunais": {
+    "TJRS": {"ate": "2027-01-31", "dias": {
+      "2026-12-08": "Dia da Justiça (Ato 05/2025-OE)"}},
+    "TRT4": {"ate": "2027-12-31", "dias": {
+      "2027-03-24": "Semana Santa (Portaria TRT4 13/2026)",
+      "2027-03-25": "Semana Santa (Portaria TRT4 13/2026)",
+      "2027-08-11": "Dia do Magistrado e do Advogado (Portaria TRT4 13/2026)",
+      "2027-10-28": "Dia do Servidor Público (Portaria TRT4 13/2026)",
+      "2027-11-01": "Todos os Santos (Portaria TRT4 13/2026)",
+      "2027-12-08": "Dia da Justiça (Portaria TRT4 13/2026)"}},
+    "TJSP": {"ate": "2027-12-31", "dias": {
+      "2027-03-25": "Quinta-feira Santa (Prov. CSM 2.850/2026)",
+      "2027-05-28": "Suspensão do expediente (Prov. CSM 2.850/2026)",
+      "2027-09-06": "Suspensão do expediente (Prov. CSM 2.850/2026)",
+      "2027-10-11": "Suspensão do expediente (Prov. CSM 2.850/2026)",
+      "2027-10-28": "Dia do Servidor Público (Prov. CSM 2.850/2026)",
+      "2027-11-01": "Suspensão do expediente (Prov. CSM 2.850/2026)",
+      "2027-12-08": "Dia da Justiça (Prov. CSM 2.850/2026)"}}
+  },
+  "estados": {
+    "RS": {"09-20": "Revolução Farroupilha"},
+    "SP": {"07-09": "Revolução Constitucionalista"}
+  }
+}
