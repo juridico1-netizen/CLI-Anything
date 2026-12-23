@@ -921,6 +921,8 @@ $('#newMenu').querySelectorAll('[data-new]').forEach(b=>b.addEventListener('clic
 const opt=(arr,sel)=>arr.map(([v,l])=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(l)}</option>`).join('');
 const peopleOpt=sel=>opt(Object.keys(USERS).filter(k=>!USERS[k].master).map(k=>[k,USERS[k].nome+' · '+USERS[k].papel]),sel);
 
+/* o ADVBOX responde {success, lawsuits_id: "123"} (ou customers_id, posts_id...): pega o id que vier */
+const novoId=r=>{if(!r||typeof r!=='object')return null;for(const k of ['id','lawsuits_id','lawsuit_id','customers_id','customer_id','posts_id','post_id','task_id']){if(r[k]!=null&&/^\d+$/.test(String(r[k])))return +r[k]}const k=Object.keys(r).find(k=>/_?id$/.test(k)&&/^\d+$/.test(String(r[k])));return k?+r[k]:null};
 async function enviando(f,fn){const b=f.querySelector('button.pri'),t=b.textContent;b.disabled=true;b.textContent='Gravando…';
   try{await fn()}catch(e){toast(e.message)}finally{b.disabled=false;b.textContent=t}}
 function openNew(kind,pre={}){
@@ -964,7 +966,7 @@ function openNew(kind,pre={}){
   if(kind==='cliente'){let tp='PJ';$('#tpSeg').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{tp=b.dataset.tp;$('#tpSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#docL').textContent=tp==='PF'?'CPF':'CNPJ';f.doc.placeholder=tp==='PF'?'000.000.000-00':'00.000.000/0000-00'}));
     f.addEventListener('submit',async e=>{e.preventDefault();const tags=[...f.querySelectorAll('[name=tag]:checked')].map(x=>x.value);
       if(api.real){await enviando(f,async()=>{const r=await api.grava('POST','/clientes',{name:f.nome.value.trim(),users_id:USERS[f.resp.value].advId,customers_origins_id:+f.origem.value,identification:f.doc.value.trim(),cellphone:f.contato.value.trim(),notes:tags.map(t=>'#'+t).join(' ')});
-        api.db.clientes.push({id:'C'+(r&&r.id||Date.now()),adv:r&&r.id,nome:f.nome.value.trim(),doc:f.doc.value.trim(),tp,contato:f.contato.value.trim(),tags});closeAll();toast('Cliente gravado no ADVBOX.');go('clientes')});return}
+        api.db.clientes.push({id:'C'+(novoId(r)||Date.now()),adv:novoId(r),nome:f.nome.value.trim(),doc:f.doc.value.trim(),tp,contato:f.contato.value.trim(),tags});closeAll();toast('Cliente gravado no ADVBOX.');go('clientes')});return}
       const c=api.addCliente({nome:f.nome.value.trim(),doc:f.doc.value.trim(),tp,contato:f.contato.value.trim(),tags});
       if(c.tags.includes('mensal'))api.addProcesso({cli:c.id,grupo:'E',tipo:'Atendimentos de assessoria mensal',fase:'Consultoria',etapa:'Atendimentos',resp:'controladoria',cnj:'—',pasta:''});
       closeAll();toast('Cliente cadastrado'+(c.tags.includes('mensal')?' e card de atendimentos criado.':'.'));go('clientes')})}
@@ -977,7 +979,7 @@ function openNew(kind,pre={}){
       if(api.real){const c=cli(f.cli.value),st=ETAPA_ID[f.fase.value+'|'+f.etapa.value],tp=TIPOS_REAIS.find(t=>t.id==f.tipoReal.value);
         if(!c.adv){toast('Escolha um cliente que já está no ADVBOX.');return}
         await enviando(f,async()=>{const r=await api.grava('POST','/processos',{users_id:USERS[f.resp.value].advId,customers_id:[c.adv],stages_id:st,type_lawsuits_id:+f.tipoReal.value,process_number:f.cnj.value.trim(),folder:f.pasta.value.trim()});
-          const p={id:'L'+(r&&r.id||Date.now()),adv:r&&r.id,cli:c.id,grupo:tp.grupo,tipo:tp.nome,fase:f.fase.value,etapa:f.etapa.value,resp:f.resp.value,cnj:f.cnj.value||'—',pasta:f.pasta.value,dias:0};
+          const p={id:'L'+(novoId(r)||Date.now()),adv:novoId(r),cli:c.id,grupo:tp.grupo,tipo:tp.nome,fase:f.fase.value,etapa:f.etapa.value,resp:f.resp.value,cnj:f.cnj.value||'—',pasta:f.pasta.value,dias:0};
           api.db.processos.push(p);closeAll();toast('Processo gravado no ADVBOX em '+p.fase+' / '+p.etapa+'.');PF=p.fase;if(p.adv)openNew('tarefa',{proc:p.id});else go('processos')});return}
       const p=api.addProcesso({cli:f.cli.value,grupo:f.grupo.value,tipo:f.tipo.value,fase:f.fase.value,etapa:f.etapa.value,resp:f.resp.value,cnj:f.cnj.value||'—',pasta:f.pasta.value});
       closeAll();toast('Processo cadastrado em '+p.fase+' / '+p.etapa+'.');PF=p.fase;openNew('tarefa',{proc:p.id})})}
@@ -988,7 +990,7 @@ function openNew(kind,pre={}){
         if(!pr.adv){toast('Escolha um processo que já está no ADVBOX.');return}
         if(!t||!t.id||!U||!U.advId){toast('Tipo de tarefa ou responsável sem cadastro no ADVBOX.');return}
         await enviando(f,async()=>{const r=await api.grava('POST','/tarefas',{from:(USERS[ME]&&USERS[ME].advId)||U.advId,tasks_id:t.id,lawsuits_id:pr.adv,start_date:f.data.value,guests:[U.advId],date_deadline:f.fatal.value,start_time:f.hora.value,comments:f.obs.value.trim(),display_schedule:f.agenda.checked||undefined});
-          api.db.tarefas.push({id:'n'+Date.now(),adv:r&&r.id,proc:pr.id,tipo:f.tipo.value,resp:f.resp.value,data:f.data.value,fatal:f.fatal.value,hora:f.hora.value,agenda:f.agenda.checked,obs:f.obs.value.trim(),done:false});
+          api.db.tarefas.push({id:'n'+Date.now(),adv:novoId(r),proc:pr.id,tipo:f.tipo.value,resp:f.resp.value,data:f.data.value,fatal:f.fatal.value,hora:f.hora.value,agenda:f.agenda.checked,obs:f.obs.value.trim(),done:false});
           closeAll();toast('Tarefa lançada no ADVBOX.');go(CUR)});return}
       api.addTarefa({proc:f.proc.value,tipo:f.tipo.value,resp:f.resp.value,data:f.data.value,fatal:f.fatal.value,hora:f.hora.value,agenda:f.agenda.checked,obs:f.obs.value.trim()});
       closeAll();toast('Tarefa lançada.');go(CUR)})}
