@@ -97,3 +97,10 @@ def test_mirror_writes_js(tmp_path, monkeypatch):
     assert js.startswith("window.ADVBOX_ESPELHO=")
     data = json.loads(js[len("window.ADVBOX_ESPELHO="):-1])
     assert data["tarefas"] == [{"id": 7}] and data["processos"] == [{"id": 5}]
+
+
+def test_etapa_desde_keeps_date_until_stage_changes(tmp_path):
+    arq = tmp_path / "etapas.json"
+    assert advbox_cli.etapa_desde(arq, [{"id": 1, "stages_id": 10}], "2026-12-23") == {"1": "2026-12-23"}
+    assert advbox_cli.etapa_desde(arq, [{"id": 1, "stages_id": 10}], "2026-12-28") == {"1": "2026-12-23"}
+    assert advbox_cli.etapa_desde(arq, [{"id": 1, "stages_id": 11}], "2026-12-29") == {"1": "2026-12-29"}

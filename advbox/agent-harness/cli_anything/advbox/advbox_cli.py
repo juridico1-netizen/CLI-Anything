@@ -293,6 +293,7 @@ def mirror(out_dir, past, future):
                 "tarefas": tarefas}
         pasta = Path(out_dir)
         (pasta / "historico").mkdir(parents=True, exist_ok=True)
+        data["etapa_desde"] = etapa_desde(pasta / "etapas.json", data["processos"], hoje.isoformat())
         texto = json.dumps(data, ensure_ascii=False, default=str)
         (pasta / "historico" / f"{hoje.isoformat()}.json").write_text(texto, encoding="utf-8")
         tmp = pasta / "espelho.js.tmp"
@@ -301,6 +302,24 @@ def mirror(out_dir, past, future):
         return {"ok": True, "pasta": str(pasta), "clientes": len(data["clientes"]),
                 "processos": len(data["processos"]), "tarefas_pendentes": len(data["tarefas"])}
     out(run(_go))
+
+
+def etapa_desde(arq: Path, processos: list, hoje: str) -> dict:
+    """O ADVBOX não informa desde quando o card está na etapa: guardamos isso a cada espelho.
+
+    etapas.json = {id: [stages_id, data em que o espelho viu o card nessa etapa pela 1ª vez]}.
+    Devolve {id: data}, usado no alerta de estagnado."""
+    try:
+        antes = json.loads(arq.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        antes = {}
+    agora = {}
+    for p in processos:
+        lid, st = str(p.get("id")), p.get("stages_id")
+        prev = antes.get(lid)
+        agora[lid] = prev if prev and prev[0] == st else [st, hoje]
+    arq.write_text(json.dumps(agora), encoding="utf-8")
+    return {k: v[1] for k, v in agora.items()}
 
 
 @cli.group()

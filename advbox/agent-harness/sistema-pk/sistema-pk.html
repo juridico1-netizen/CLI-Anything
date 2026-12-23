@@ -520,7 +520,7 @@ function seed(){
 const KEY='pk_esboco_v1';
 const api={
   db:null,
-  load(){if(window.ADVBOX_ESPELHO&&ADVBOX_ESPELHO.processos){this.db=adaptarEspelho(ADVBOX_ESPELHO);this.real=true;return}
+  load(){if(window.ADVBOX_ESPELHO&&ADVBOX_ESPELHO.processos){this.db=adaptarEspelho(ADVBOX_ESPELHO);this.real=true;const v=Object.values(ADVBOX_ESPELHO.etapa_desde||{});this.desdeHoje=!v.length||v.every(d=>d>=HOJE);return}
     try{this.db=JSON.parse(localStorage.getItem(KEY))}catch(e){} if(!this.db)this.db=seed();},
   save(){if(this.real)return; /* com dados reais nada fica no navegador: a gravação no ADVBOX vem na próxima etapa */ try{localStorage.setItem(KEY,JSON.stringify(this.db))}catch(e){}},
   reset(){this.db=seed();this.save()},
@@ -548,6 +548,8 @@ const frase=s=>{s=String(s||'').toLowerCase();return s.charAt(0).toUpperCase()+s
 const nomeTarefa=s=>{const m=String(s||'').match(/^\s*\[([^\]]+)\]\s*(.*)$/);return m?'['+titulo(m[1])+'] '+frase(m[2]):frase(s)};
 function adaptarEspelho(E){
   const S=E.settings||{};
+  const desde=E.etapa_desde||{};
+  const diasNaEtapa=id=>{const d=desde[id];if(!d)return null;let n=0;const x=new Date(d+'T00:00');while(x<TODAY){x.setDate(x.getDate()+1);if(x.getDay()%6)n++}return n}; /* dias úteis na etapa, contados desde que o espelho viu o card nela */
   /* usuários */
   Object.keys(USERS).forEach(k=>{if(!USERS[k].master)delete USERS[k]});
   const PAPEL={OWNER:'Sócio',ADMIN:'Administração',USER:'Equipe'};
@@ -574,7 +576,7 @@ function adaptarEspelho(E){
     if(!FASES[f])FASES[f]=[];if(!FASES[f].includes(et))FASES[f].push(et);
     const c0=(l.customers||[])[0]||{};
     return{id:'L'+l.id,adv:l.id,cli:c0.customer_id?'C'+c0.customer_id:'C0',grupo:titulo(l.group||'—'),tipo:titulo(l.type||'—'),fase:f,etapa:et,
-      resp:garanteUser(l.responsible_id,l.responsible),cnj:l.process_number||'—',pasta:l.folder||'',dias:null}});
+      resp:garanteUser(l.responsible_id,l.responsible),cnj:l.process_number||'—',pasta:l.folder||'',dias:diasNaEtapa(l.id)}});
   if(processos.some(p=>p.cli==='C0'))clientes.push({id:'C0',nome:'Sem cliente vinculado',doc:'—',tp:'PJ',contato:'',tags:[]});
   /* tarefas: no ADVBOX a conclusão é por usuário; aqui vira uma linha por responsável ainda pendente */
   const procIds=new Set(processos.map(p=>p.id)),tarefas=[];
@@ -625,6 +627,8 @@ const I={
 const ic=(n,st='')=>`<svg class="i" viewBox="0 0 24 24" ${st}>${I[n]}</svg>`;
 function toast(m){const t=$('#toast');if(api.real&&/movido|cadastrad|lançada|Concluída|concluída/.test(m))m+=' (só nesta tela: a gravação no ADVBOX vem na próxima etapa)';t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)}
 function estagnado(p){const lim=(ESTAGNADO[p.fase]||{})[p.etapa];return lim&&p.dias>=lim?lim:0}
+const prio=t=>t.fatal===HOJE?0:(t.fatal&&t.fatal<HOJE)?1:t.data===HOJE?2:3;
+const porPrio=(a,b)=>prio(a)-prio(b)||((a.fatal||a.data)<(b.fatal||b.data)?-1:1);
 function status(t){if(t.done)return'done';if(!t.data&&!t.fatal)return'nodate';const ref=t.fatal&&t.fatal<t.data?t.fatal:t.data;if(ref<HOJE)return'late';if(t.data===HOJE||t.fatal===HOJE)return'today';return'next'}
 function pfx(tipo){return esc(tipo).replace(/^(\[[^\]]+\])/,'<span class="pfx">$1</span>')}
 
@@ -716,7 +720,7 @@ function vDia(){
   </div>
   <div class="grid g2">
     <div class="card"><h3>Hoje<span class="sp"></span><small>${late.length+today.length} tarefas</small></h3>
-      <ul class="tl" id="tlToday">${[...today,...late].slice(0,40).map(t=>taskLi(t)).join('')||'<div class="empty">Nada para hoje.</div>'}</ul>
+      <ul class="tl" id="tlToday">${[...today,...late].sort(porPrio).slice(0,40).map(t=>taskLi(t)).join('')||'<div class="empty">Nada para hoje.</div>'}</ul>
       <h3 style="margin-top:22px">Próximos dias</h3>
       <ul class="tl" id="tlNext">${next.slice(0,6).map(t=>taskLi(t)).join('')||'<div class="empty">Sem tarefas futuras.</div>'}</ul></div>
     <div class="grid" style="align-content:start">
@@ -743,11 +747,12 @@ function vMaster(){
   <div class="grid g4" style="margin-bottom:16px">
     <div class="card kpi ${fat.length?'red':''}"><div class="lab">${ic('alert')}Prazos fatais hoje</div><div class="v">${fat.length}</div><div class="s">${advs.filter(a=>fat.some(t=>t.resp===a)).length} advogado(s) com prazo</div></div>
     <div class="card kpi ${late.length?'amb':''}"><div class="lab">${ic('clock')}Tarefas atrasadas</div><div class="v">${late.length}</div><div class="s">em toda a equipe</div></div>
-    <div class="card kpi"><div class="lab">${ic('pause')}Estagnados</div><div class="v">${stag.length}</div><div class="s">acima do limite da coluna</div></div>
+    <div class="card kpi"><div class="lab">${ic('pause')}Estagnados</div><div class="v">${stag.length}</div><div class="s">${api.real&&api.desdeHoje?'contagem começa a partir do 1º espelho':'acima do limite da coluna'}</div></div>
     <div class="card kpi"><div class="lab">${ic('task')}Sem tarefa aberta</div><div class="v">${semTarefa.length}</div><div class="s">fora das colunas que podem ficar sem</div></div>
   </div>
+  ${fat.length?`<div class="card" style="margin-bottom:16px;border-color:var(--err)"><h3 style="color:var(--err)">${ic('alert')}Prazos fatais de hoje<span class="sp"></span><small>${fat.length}</small></h3><ul class="tl">${fat.map(t=>taskLi(t,true)).join('')}</ul></div>`:''}
   <div class="card" style="margin-bottom:16px"><h3>${ic('alert')}Prazos abertos para hoje, por advogado</h3>
-    <div class="grid g3">${advs.map(a=>[a,T.filter(t=>t.resp===a&&(t.fatal===HOJE||status(t)==='late'||t.data===HOJE))]).filter(([a,ts])=>ts.length||!api.real).sort((x,y)=>y[1].length-x[1].length).map(([a,ts])=>{
+    <div class="grid g3">${advs.map(a=>[a,T.filter(t=>t.resp===a&&(t.fatal===HOJE||status(t)==='late'||t.data===HOJE)).sort(porPrio)]).filter(([a,ts])=>ts.length||!api.real).sort((x,y)=>x[1].filter(t=>t.fatal===HOJE).length-y[1].filter(t=>t.fatal===HOJE).length?y[1].filter(t=>t.fatal===HOJE).length-x[1].filter(t=>t.fatal===HOJE).length:y[1].length-x[1].length).map(([a,ts])=>{
       return `<div class="sub">
         <div class="who" style="margin-bottom:8px"><div class="av">${USERS[a].ini}</div><div style="flex:1"><b>${esc(USERS[a].nome)}</b><span>${esc(USERS[a].papel)}</span></div>
         <button class="btn sm" data-as="${a}">${ic('eye')}Abrir painel</button></div>
@@ -961,7 +966,7 @@ $('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){if(CUR!=='clientes')g
    ========================================================= */
 const SYNC_HORA=19;
 function ultimaSync(){if(window.ADVBOX_ESPELHO&&ADVBOX_ESPELHO.gerado_em)return new Date(ADVBOX_ESPELHO.gerado_em);const n=new Date(),d=new Date(n);d.setHours(SYNC_HORA,0,0,0);if(n<d)d.setDate(d.getDate()-1);return d}
-function proximaSync(){const d=ultimaSync();d.setDate(d.getDate()+1);return d}
+function proximaSync(){const n=new Date(),d=new Date(n);d.setHours(SYNC_HORA,0,0,0);if(n>=d)d.setDate(d.getDate()+1);return d}
 function fmtSync(d){const ontem=new Date(TODAY);ontem.setDate(ontem.getDate()-1);
   const dia=iso(d)===HOJE?'hoje':iso(d)===iso(ontem)?'ontem':DOW[d.getDay()]+', '+fmt(iso(d));
   const amanha=new Date(TODAY);amanha.setDate(amanha.getDate()+1);
