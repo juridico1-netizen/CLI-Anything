@@ -351,6 +351,31 @@ def report_deadlines(days, user_id, csv_path):
         out(rows)
 
 
+# ---------------- ponte para o Sistema PK ----------------
+@cli.command()
+@click.option("--porta", default=8765, help="Porta na rede do escritório")
+@click.option("--host", default="0.0.0.0", help="0.0.0.0 = rede do escritório; 127.0.0.1 = só este PC")
+@click.option("--dados", "pasta_dados", type=click.Path(file_okay=False), help="Pasta dados do Sistema PK (grava ponte.js)")
+@click.option("--log", "log_path", default=str(Path.home() / "SistemaPK" / "gravacoes.log"), help="Registro das gravações")
+def serve(porta, host, pasta_dados, log_path):
+    """Ponte local: o Sistema PK grava no ADVBOX por aqui (o token fica neste PC)."""
+    from .ponte import FORMATO_DATA, criar_servidor, escrever_config_tela, ip_local
+    cfg = load_config(_state["config"])
+    FORMATO_DATA["v"] = cfg.get("DATA_FORMATO", "iso").lower()
+    chave = cfg.get("PONTE_CHAVE", "")
+    b = run(backend)
+    Path(log_path).parent.mkdir(parents=True, exist_ok=True)
+    url = f"http://{ip_local() if host == '0.0.0.0' else host}:{porta}"
+    if pasta_dados:
+        escrever_config_tela(Path(pasta_dados), url, chave)
+    srv = criar_servidor(b, host, porta, Path(log_path), chave)
+    click.echo(f"Ponte do Sistema PK em {url}  (registro: {log_path})")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
 # ---------------- REPL ----------------
 @cli.command()
 def repl():

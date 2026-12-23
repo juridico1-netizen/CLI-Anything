@@ -1,0 +1,153 @@
+"""Ponte local: deixa o Sistema PK (HTML aberto da pasta) gravar no ADVBOX.
+
+O navegador não pode chamar a API do ADVBOX direto (token, IP liberado e CORS).
+A ponte roda no PC com IP liberado, guarda o token e expõe poucas rotas de gravação
+na rede do escritório. Toda gravação vai para gravacoes.log com o usuário da tela.
+
+Rotas (JSON):
+  GET  /saude
+  POST /tarefas                  {from, tasks_id, lawsuits_id, start_date, guests[], date_deadline?, start_time?, comments?, display_schedule?, urgent?}
+  POST /clientes                 {name, users_id, customers_origins_id, identification?, cellphone?, phone?, email?, city?, state?, notes?}
+  POST /processos                {users_id, customers_id[], stages_id, type_lawsuits_id, process_number?, folder?, notes?}
+  PUT  /processos/<id>/etapa     {stages_id}
+  POST /andamentos               {lawsuit_id, date, description}
+Header X-PK-Usuario: quem está logado na tela (vai para o registro).
+Header X-PK-Chave: obrigatório quando PONTE_CHAVE está no config.env.
+"""
+from __future__ import annotations
+
+import json
+import re
+import socket
+import threading
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from .utils.advbox_backend import AdvboxBackend, AdvboxError
+
+CAMPOS = {
+    "tarefas": ({"from", "tasks_id", "lawsuits_id", "start_date", "guests"},
+                {"date_deadline", "start_time", "end_date", "end_time", "comments", "local", "display_schedule", "urgent", "important"}),
+    "clientes": ({"name", "users_id", "customers_origins_id"},
+                 {"identification", "document", "cellphone", "phone", "email", "city", "state", "notes", "birthdate", "occupation", "postalcode"}),
+    "processos": ({"users_id", "customers_id", "stages_id", "type_lawsuits_id"},
+                  {"process_number", "protocol_number", "folder", "date", "notes"}),
+    "andamentos": ({"lawsuit_id", "date", "description"}, set()),
+    "etapa": ({"stages_id"}, set()),
+}
+
+
+DATAS = ("start_date", "date_deadline", "end_date", "date")
+FORMATO_DATA = {"v": "iso"}  # "br" converte AAAA-MM-DD em DD/MM/AAAA (config DATA_FORMATO=br)
+
+
+def filtra(tipo: str, corpo: dict) -> dict:
+    obrig, opc = CAMPOS[tipo]
+    if FORMATO_DATA["v"] == "br":
+        corpo = {k: (re.sub(r"^(\d{4})-(\d{2})-(\d{2})", r"\3/\2/\1", v) if k in DATAS and isinstance(v, str) else v)
+                 for k, v in corpo.items()}
+    falta = [c for c in obrig if corpo.get(c) in (None, "", [])]
+    if falta:
+        raise ValueError("faltam campos: " + ", ".join(sorted(falta)))
+    return {k: v for k, v in corpo.items() if k in obrig | opc and v not in (None, "")}
+
+
+def ip_local() -> str:
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("192.168.0.1", 9))
+        return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        s.close()
+
+
+def criar_servidor(b: AdvboxBackend, host: str, porta: int, log: Path, chave: str = "") -> ThreadingHTTPServer:
+    trava = threading.Lock()
+
+    def registra(usuario, acao, corpo, resultado):
+        linha = json.dumps({"quando": datetime.now().isoformat(timespec="seconds"), "usuario": usuario, "acao": acao,
+                            "dados": corpo, "resultado": resultado}, ensure_ascii=False, default=str)
+        with trava, open(log, "a", encoding="utf-8") as f:
+            f.write(linha + "\n")
+
+    class H(BaseHTTPRequestHandler):
+        server_version = "PontePK/0.1"
+
+        def _cors(self):
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-PK-Usuario, X-PK-Chave")
+            self.send_header("Access-Control-Allow-Private-Network", "true")
+
+        def _resp(self, cod, dados):
+            corpo = json.dumps(dados, ensure_ascii=False, default=str).encode("utf-8")
+            self.send_response(cod)
+            self._cors()
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(corpo)))
+            self.end_headers()
+            self.wfile.write(corpo)
+
+        def log_message(self, *a):  # silencioso no console
+            pass
+
+        def do_OPTIONS(self):
+            self.send_response(204)
+            self._cors()
+            self.end_headers()
+
+        def do_GET(self):
+            if self.path.rstrip("/") == "/saude":
+                return self._resp(200, {"ok": True, "ponte": "Sistema PK", "chave": bool(chave)})
+            self._resp(404, {"erro": "rota não existe"})
+
+        def _grava(self, metodo):
+            if chave and self.headers.get("X-PK-Chave") != chave:
+                return self._resp(401, {"erro": "chave da ponte inválida"})
+            usuario = self.headers.get("X-PK-Usuario", "?")
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                corpo = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                return self._resp(400, {"erro": "JSON inválido"})
+            caminho = self.path.rstrip("/")
+            try:
+                if metodo == "POST" and caminho == "/tarefas":
+                    acao, r = "tarefa", b.create_task(**filtra("tarefas", corpo))
+                elif metodo == "POST" and caminho == "/clientes":
+                    acao, r = "cliente", b.create_customer(**filtra("clientes", corpo))
+                elif metodo == "POST" and caminho == "/processos":
+                    acao, r = "processo", b.create_lawsuit(**filtra("processos", corpo))
+                elif metodo == "POST" and caminho == "/andamentos":
+                    d = filtra("andamentos", corpo)
+                    acao, r = "andamento", b.add_movement(d["lawsuit_id"], d["date"], d["description"])
+                elif metodo == "PUT" and (m := re.fullmatch(r"/processos/(\d+)/etapa", caminho)):
+                    acao, r = "mover", b.update_lawsuit(int(m.group(1)), **filtra("etapa", corpo))
+                    corpo = dict(corpo, lawsuit_id=int(m.group(1)))
+                else:
+                    return self._resp(404, {"erro": "rota não existe"})
+            except ValueError as e:
+                return self._resp(400, {"erro": str(e)})
+            except AdvboxError as e:
+                registra(usuario, caminho, corpo, {"erro": str(e)})
+                return self._resp(502, {"erro": str(e)})
+            registra(usuario, acao, corpo, r)
+            self._resp(200, {"ok": True, "advbox": r})
+
+        def do_POST(self):
+            self._grava("POST")
+
+        def do_PUT(self):
+            self._grava("PUT")
+
+    return ThreadingHTTPServer((host, porta), H)
+
+
+def escrever_config_tela(pasta_dados: Path, url: str, chave: str):
+    """dados/ponte.js: a tela descobre sozinha onde está a ponte."""
+    pasta_dados.mkdir(parents=True, exist_ok=True)
+    (pasta_dados / "ponte.js").write_text(
+        "window.PK_PONTE=" + json.dumps({"url": url, "chave": chave}) + ";", encoding="utf-8")

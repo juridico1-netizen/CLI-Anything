@@ -104,3 +104,33 @@ def test_etapa_desde_keeps_date_until_stage_changes(tmp_path):
     assert advbox_cli.etapa_desde(arq, [{"id": 1, "stages_id": 10}], "2026-12-23") == {"1": "2026-12-23"}
     assert advbox_cli.etapa_desde(arq, [{"id": 1, "stages_id": 10}], "2026-12-28") == {"1": "2026-12-23"}
     assert advbox_cli.etapa_desde(arq, [{"id": 1, "stages_id": 11}], "2026-12-29") == {"1": "2026-12-29"}
+
+
+def test_ponte_grava_tarefa_e_registra(tmp_path):
+    import threading, urllib.request
+    from cli_anything.advbox.ponte import criar_servidor
+    b, s = make({("POST", "/posts"): FakeResp(200, {"id": 77}), ("PUT", "/lawsuits/5"): FakeResp(200, {"ok": 1})})
+    log = tmp_path / "g.log"
+    srv = criar_servidor(b, "127.0.0.1", 0, log, chave="k")
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_address[1]}"
+
+    def chama(met, rota, corpo, chave="k"):
+        req = urllib.request.Request(url + rota, data=json.dumps(corpo).encode(), method=met,
+                                     headers={"Content-Type": "application/json", "X-PK-Usuario": "u1", "X-PK-Chave": chave})
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+
+    import urllib.error
+    assert chama("POST", "/tarefas", {"from": 1}, chave="x")[0] == 401
+    assert chama("POST", "/tarefas", {"from": 1})[0] == 400
+    cod, r = chama("POST", "/tarefas", {"from": 1, "tasks_id": 2, "lawsuits_id": 3, "start_date": "2026-12-23", "guests": [1], "lixo": 9})
+    assert cod == 200 and r["advbox"] == {"id": 77}
+    assert "lixo" not in s.calls[-1][3]
+    assert chama("PUT", "/processos/5/etapa", {"stages_id": 4551188})[0] == 200
+    linhas = [json.loads(l) for l in log.read_text(encoding="utf-8").splitlines()]
+    assert [l["acao"] for l in linhas] == ["tarefa", "mover"] and linhas[0]["usuario"] == "u1"
+    srv.shutdown()

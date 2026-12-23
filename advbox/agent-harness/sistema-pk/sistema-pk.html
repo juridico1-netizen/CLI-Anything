@@ -378,6 +378,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 
 <!-- espelho diário do ADVBOX (gerado às 19h por integracao/espelho_advbox.py); se não existir, o esboço usa dados de exemplo -->
 <script src="dados/espelho.js" onerror="window.ADVBOX_ESPELHO=null"></script>
+<script src="dados/ponte.js" onerror="window.PK_PONTE=null"></script>
 <script>
 /* =========================================================
    1. ESTRUTURA DO WORKFLOW (regras R-11, R-12, R-13, R-28, R-31)
@@ -530,6 +531,11 @@ const api={
   addCliente(c){c.id='c'+Date.now();this.db.clientes.push(c);this.save();return c},       // ADVBOX: POST cliente
   addProcesso(p){p.id='p'+Date.now();p.dias=0;this.db.processos.push(p);this.save();return p}, // ADVBOX: POST processo
   addTarefa(t){t.id='t'+Date.now();t.done=false;this.db.tarefas.push(t);this.save();return t}, // ADVBOX: POST /posts (confirmado)
+  ponte(){const o=localStorage.getItem('pk_ponte');return o?JSON.parse(o):window.PK_PONTE},
+  async grava(met,rota,corpo){const P=this.ponte();if(!P||!P.url)throw new Error('Ponte do ADVBOX não encontrada (dados/ponte.js). Ligue a ponte no PC do Gabriel.');
+    let r;try{r=await fetch(P.url+rota,{method:met,headers:{'Content-Type':'application/json','X-PK-Usuario':USERS[ME]?USERS[ME].nome:ME,...(P.chave?{'X-PK-Chave':P.chave}:{})},body:JSON.stringify(corpo)})}
+    catch(e){throw new Error('A ponte não respondeu em '+P.url+'. O PC do Gabriel está ligado?')}
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.erro||('Erro '+r.status));return j.advbox},
   toggle(id){const t=this.db.tarefas.find(x=>x.id===id);t.done=!t.done;this.save();return t},   // ADVBOX: concluir tarefa
   mover(pid,etapa){const p=this.db.processos.find(x=>x.id===pid);p.etapa=etapa;p.dias=0;this.save()} // ADVBOX: mover card (teste T12)
 };
@@ -541,6 +547,7 @@ const api={
    settings{users, stages{id, stage(etapa), step(fase)}, tasks, lawsuit_types}.
    ========================================================= */
 const REAL=!!(window.ADVBOX_ESPELHO&&ADVBOX_ESPELHO.processos);
+const ETAPA_ID={}; let ORIGENS=[], TIPOS_REAIS=[];
 const LOGIN={}; // login digitado -> chave do usuário
 const semAc=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const titulo=s=>String(s||'').toLowerCase().replace(/(^|[\s(/-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase()).replace(/\b(De|Da|Do|Das|Dos|E)\b/g,w=>w.toLowerCase());
@@ -555,7 +562,7 @@ function adaptarEspelho(E){
   const PAPEL={OWNER:'Sócio',ADMIN:'Administração',USER:'Equipe'};
   (S.users||[]).filter(u=>!/suporte advbox/i.test(u.name)).forEach(u=>{
     const nome=titulo(u.name),k='u'+u.id,p=nome.split(' ');
-    USERS[k]={nome,papel:PAPEL[u.role]||'Equipe',ini:(p[0][0]+(p.length>1?p[p.length-1][0]:'')).toUpperCase(),adv:true};
+    USERS[k]={advId:u.id,nome,papel:PAPEL[u.role]||'Equipe',ini:(p[0][0]+(p.length>1?p[p.length-1][0]:'')).toUpperCase(),adv:true};
     p.slice(1).filter(w=>!/^(de|da|do|das|dos|e)$/i.test(w)).forEach(w=>{const l=semAc(p[0]+'.'+w);LOGIN[l]=LOGIN[l]||k}); LOGIN[semAc(p[0])]=LOGIN[semAc(p[0])]||k;
   });
   const garanteUser=(id,nome)=>{const k=id?'u'+id:'u0';if(!USERS[k])USERS[k]={nome:nome?titulo(nome):'Responsável não identificado',papel:'Fora do cadastro de usuários',ini:'?'};return k};
@@ -565,11 +572,13 @@ function adaptarEspelho(E){
   const etapaNome={};
   Object.keys(FASES).forEach(f=>FASES[f]=[]);
   (S.stages||[]).forEach(st=>{const f=FASE[String(st.step).toUpperCase()]||titulo(st.step);if(!FASES[f])FASES[f]=[];
-    const c=(canon[f]||[]).find(x=>semAc(x)===semAc(st.stage));const nome=c||frase(st.stage);etapaNome[st.id]=[f,nome];if(!FASES[f].includes(nome))FASES[f].push(nome)});
+    const c=(canon[f]||[]).find(x=>semAc(x)===semAc(st.stage));const nome=c||frase(st.stage);etapaNome[st.id]=[f,nome];ETAPA_ID[f+'|'+nome]=st.id;if(!FASES[f].includes(nome))FASES[f].push(nome)});
   Object.keys(FASES).forEach(f=>{const ord=canon[f]||[];FASES[f].sort((a,b)=>{const ia=ord.indexOf(a),ib=ord.indexOf(b);return(ia<0?99:ia)-(ib<0?99:ib)})});
+  ORIGENS=(S.origins||[]).map(o=>({id:o.id,nome:titulo(o.origin)})).sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
+  TIPOS_REAIS=(S.lawsuit_types||[]).map(t=>({id:t.id,nome:titulo(t.type),grupo:titulo(t.group||'')})).sort((a,b)=>(a.grupo+a.nome).localeCompare(b.grupo+b.nome,'pt'));
   /* clientes */
   const clientes=(E.clientes||[]).map(c=>{const doc=String(c.identification||c.document||'—');
-    return{id:'C'+c.id,nome:titulo(c.name),doc,tp:doc.replace(/\D/g,'').length>11?'PJ':'PF',contato:c.cellphone||c.phone||c.email||'',
+    return{id:'C'+c.id,adv:c.id,nome:titulo(c.name),doc,tp:doc.replace(/\D/g,'').length>11?'PJ':'PF',contato:c.cellphone||c.phone||c.email||'',
       tags:[...new Set((String(c.notes||'').match(/#[\p{L}_0-9]+/gu)||[]).map(t=>semAc(t.slice(1))))]}});
   /* processos */
   const processos=(E.processos||[]).map(l=>{const [f,et]=etapaNome[l.stages_id]||[FASE[String(l.step).toUpperCase()]||titulo(l.step),frase(l.stage)];
@@ -625,7 +634,7 @@ const I={
   report:'<path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/>'
 };
 const ic=(n,st='')=>`<svg class="i" viewBox="0 0 24 24" ${st}>${I[n]}</svg>`;
-function toast(m){const t=$('#toast');if(api.real&&/movido|cadastrad|lançada|Concluída|concluída/.test(m))m+=' (só nesta tela: a gravação no ADVBOX vem na próxima etapa)';t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)}
 function estagnado(p){const lim=(ESTAGNADO[p.fase]||{})[p.etapa];return lim&&p.dias>=lim?lim:0}
 const prio=t=>t.fatal===HOJE?0:(t.fatal&&t.fatal<HOJE)?1:t.data===HOJE?2:3;
 const porPrio=(a,b)=>prio(a)-prio(b)||((a.fatal||a.data)<(b.fatal||b.data)?-1:1);
@@ -698,7 +707,7 @@ function taskLi(t,showWho){
   <div class="t"><b class="${t.done?'dn':''}">${pfx(t.tipo)}</b><div class="meta"><span>${esc(cli(p.cli).nome)}</span><span>${esc(p.fase)} · ${esc(p.etapa)}</span>${showWho?`<span>${esc(USERS[t.resp].nome)}</span>`:''}</div>
   ${t.obs?`<div class="meta">${esc(t.obs)}</div>`:''}</div>
   <div class="when">${t.hora?`<div>${t.hora}</div>`:''}<div>${s==='late'?'<span class="tag red">atrasada</span>':fmtLong(t.data)}</div><div style="margin-top:4px">${when}</div></div></li>`}
-function bindChecks(root,rer){root.querySelectorAll('[data-tk]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();const t=api.toggle(b.dataset.tk);
+function bindChecks(root,rer){root.querySelectorAll('[data-tk]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();if(api.real){toast('Por enquanto, conclua a tarefa no ADVBOX: a API não tem rota de conclusão. O espelho das 19h atualiza aqui.');return}const t=api.toggle(b.dataset.tk);
   if(t.done){const nx=(TAREFAS[t.tipo]||{}).prox;toast(nx?'Concluída. Próxima sugerida: '+nx:'Tarefa concluída.')}rer()}))}
 
 function vDia(){
@@ -880,10 +889,16 @@ function openProc(id){
   <dl class="kv"><dt>Tipo de ação</dt><dd>${esc(p.tipo)}</dd><dt>Grupo</dt><dd>${p.grupo} · ${esc(GRUPOS[p.grupo])}</dd><dt>Fase / coluna</dt><dd>${esc(p.fase)} · ${esc(p.etapa)} ${st?`<span class="tag amb">estagnado</span>`:''}</dd>
   <dt>Responsável</dt><dd>${esc(USERS[p.resp].nome)}</dd><dt>Nº do processo</dt><dd class="num">${esc(p.cnj)}</dd>${p.pasta?`<dt>Pasta</dt><dd>${esc(p.pasta)}</dd>`:''}${p.dias==null?'':`<dt>Na coluna há</dt><dd>${p.dias} dias</dd>`}</dl>
   <div class="field"><label class="f">Mover para a coluna</label><div style="display:flex;gap:8px"><select class="inp" id="mvSel">${FASES[p.fase].map(s=>`<option ${s===p.etapa?'selected':''}>${esc(s)}</option>`).join('')}</select><button class="btn" id="mvBtn">Mover</button></div>
-  <div class="hint">No ADVBOX o Flowter não move card; mover pela API depende do teste T12.</div></div>
+  <div class="hint">${api.real?'Grava a nova etapa direto no ADVBOX.':'No ADVBOX o Flowter não move card; mover pela API depende do teste T12.'}</div></div>
+  ${api.real&&p.adv?`<div class="field"><label class="f">Registrar andamento (hoje)</label><textarea class="inp" id="andTxt" placeholder="O que foi feito no processo"></textarea><div style="margin-top:8px"><button class="btn sm" id="andBtn">Registrar andamento</button></div></div>`:''}
   <h3 style="font:600 15px var(--disp);margin:18px 0 6px;display:flex;align-items:center">Tarefas<span style="flex:1"></span><button class="btn sm" id="addT">${ic('task')}Nova tarefa</button></h3>
   <ul class="tl">${ts.map(t=>taskLi(t,true)).join('')||'<div class="empty">Sem tarefa aberta.</div>'}</ul>`);
-  $('#mvBtn').addEventListener('click',()=>{api.mover(id,$('#mvSel').value);toast('Card movido para '+$('#mvSel').value);closeAll();go(CUR)});
+  $('#mvBtn').addEventListener('click',async()=>{const et=$('#mvSel').value;
+    if(api.real){if(!p.adv){toast('Este card não existe no ADVBOX.');return}const st=ETAPA_ID[p.fase+'|'+et];if(!st){toast('Etapa sem id no ADVBOX.');return}
+      const b=$('#mvBtn');b.disabled=true;b.textContent='Gravando…';try{await api.grava('PUT','/processos/'+p.adv+'/etapa',{stages_id:st});api.mover(id,et);toast('Card movido no ADVBOX para '+et+'.');closeAll();go(CUR)}catch(e){toast(e.message);b.disabled=false;b.textContent='Mover'}return}
+    api.mover(id,et);toast('Card movido para '+et);closeAll();go(CUR)});
+  const ab=$('#andBtn');ab&&ab.addEventListener('click',async()=>{const d=$('#andTxt').value.trim();if(!d){toast('Escreva o andamento.');return}
+    ab.disabled=true;ab.textContent='Gravando…';try{await api.grava('POST','/andamentos',{lawsuit_id:p.adv,date:HOJE,description:d});$('#andTxt').value='';toast('Andamento registrado no ADVBOX.')}catch(e){toast(e.message)}ab.disabled=false;ab.textContent='Registrar andamento'});
   $('#addT').addEventListener('click',()=>{closeAll();openNew('tarefa',{proc:id})});
   bindChecks($('#drawer'),()=>openProc(id));
 }
@@ -906,27 +921,32 @@ $('#newMenu').querySelectorAll('[data-new]').forEach(b=>b.addEventListener('clic
 const opt=(arr,sel)=>arr.map(([v,l])=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(l)}</option>`).join('');
 const peopleOpt=sel=>opt(Object.keys(USERS).filter(k=>!USERS[k].master).map(k=>[k,USERS[k].nome+' · '+USERS[k].papel]),sel);
 
+async function enviando(f,fn){const b=f.querySelector('button.pri'),t=b.textContent;b.disabled=true;b.textContent='Gravando…';
+  try{await fn()}catch(e){toast(e.message)}finally{b.disabled=false;b.textContent=t}}
 function openNew(kind,pre={}){
   const m=$('#modal');let h='';
   if(kind==='cliente'){h=`<div class="mh"><h3>Novo cliente</h3><button class="icobtn" data-close aria-label="Fechar">${ic('x')}</button></div>
     <form id="fN"><div class="seg" style="margin-bottom:14px" id="tpSeg"><button type="button" class="on" data-tp="PJ">Pessoa jurídica</button><button type="button" data-tp="PF">Pessoa física</button></div>
     <div class="field"><label class="f">Nome ou razão social</label><input class="inp" name="nome" required></div>
     <div class="row2"><div class="field"><label class="f" id="docL">CNPJ</label><input class="inp" name="doc" required placeholder="00.000.000/0000-00"></div>
-    <div class="field"><label class="f">Contato principal</label><input class="inp" name="contato" placeholder="Nome · telefone"></div></div>
+    <div class="field"><label class="f">${api.real?'Celular':'Contato principal'}</label><input class="inp" name="contato" placeholder="${api.real?'(51) 99999-0000':'Nome · telefone'}"></div></div>
+    ${api.real?`<div class="row2"><div class="field"><label class="f">Origem do cliente</label><select class="inp" name="origem" required>${opt(ORIGENS.map(o=>[o.id,o.nome]))}</select></div>
+    <div class="field"><label class="f">Responsável</label><select class="inp" name="resp">${peopleOpt(ME)}</select></div></div>`:''}
     <div class="field"><label class="f">Tags (R-24)</label><div class="chips">${['mensal','avulso','sindico','rescindido','adverso','parceria_volpato'].map(t=>`<label><input type="checkbox" name="tag" value="${t}"><span>#${t}</span></label>`).join('')}</div></div>
-    <div class="sugg"><b>Depois de salvar:</b> com assessoria mensal (#mensal), o sistema sugere criar o card permanente "Consultivo – nome" em Consultoria / Atendimentos (R-21).</div>
-    <div class="foot"><button type="button" class="btn" data-close2>Cancelar</button><button class="btn pri">Salvar cliente</button></div></form>`}
+    <div class="sugg">${api.real?'<b>Grava direto no ADVBOX.</b> As tags vão nas anotações do cliente. Com #mensal, lembre de criar o card "Consultivo – nome" em Consultoria / Atendimentos (R-21).':'<b>Depois de salvar:</b> com assessoria mensal (#mensal), o sistema sugere criar o card permanente "Consultivo – nome" em Consultoria / Atendimentos (R-21).'}</div>
+    <div class="foot"><button type="button" class="btn" data-close2>Cancelar</button><button class="btn pri solid">${api.real?'Gravar no ADVBOX':'Salvar cliente'}</button></div></form>`}
   if(kind==='processo'){const g=pre.grupo||'A';h=`<div class="mh"><h3>Novo processo</h3><button class="icobtn" data-close aria-label="Fechar">${ic('x')}</button></div>
     <form id="fN"><div class="field"><label class="f">Cliente</label><select class="inp" name="cli" required>${opt(api.clientes().map(c=>[c.id,c.nome]),pre.cli)}</select></div>
-    <div class="row2"><div class="field"><label class="f">Grupo</label><select class="inp" name="grupo" id="gSel">${opt(Object.entries(GRUPOS).map(([k,v])=>[k,k+' · '+v]),g)}</select></div>
-    <div class="field"><label class="f">Tipo de ação</label><select class="inp" name="tipo" id="tSel"></select></div></div>
+    ${api.real?`<div class="field"><label class="f">Tipo de ação (grupo · tipo, do ADVBOX)</label><select class="inp" name="tipoReal" required>${opt(TIPOS_REAIS.map(t=>[t.id,(t.grupo?t.grupo+' · ':'')+t.nome]))}</select></div><input type="hidden" name="grupo" id="gSel" value="A"><select hidden id="tSel" name="tipo"></select>`:
+    `<div class="row2"><div class="field"><label class="f">Grupo</label><select class="inp" name="grupo" id="gSel">${opt(Object.entries(GRUPOS).map(([k,v])=>[k,k+' · '+v]),g)}</select></div>
+    <div class="field"><label class="f">Tipo de ação</label><select class="inp" name="tipo" id="tSel"></select></div></div>`}
     <div class="row2"><div class="field"><label class="f">Fase</label><select class="inp" name="fase" id="fSel">${opt(Object.keys(FASES).map(f=>[f,f]),'Judicial')}</select></div>
     <div class="field"><label class="f">Coluna</label><select class="inp" name="etapa" id="eSel"></select></div></div>
     <div class="row2"><div class="field"><label class="f">Advogado responsável</label><select class="inp" name="resp">${peopleOpt('ana')}</select></div>
     <div class="field"><label class="f">Nº do processo (CNJ)</label><input class="inp" name="cnj" placeholder="0000000-00.0000.0.00.0000"></div></div>
     <div class="field"><label class="f">Pasta do processo</label><input class="inp" name="pasta" placeholder="BL 02 UNI 304"></div>
     <div class="sugg" id="pSug"></div>
-    <div class="foot"><button type="button" class="btn" data-close2>Cancelar</button><button class="btn pri">Salvar processo</button></div></form>`}
+    <div class="foot"><button type="button" class="btn" data-close2>Cancelar</button><button class="btn pri solid">${api.real?'Gravar no ADVBOX':'Salvar processo'}</button></div></form>`}
   if(kind==='tarefa'){h=`<div class="mh"><h3>Nova tarefa</h3><button class="icobtn" data-close aria-label="Fechar">${ic('x')}</button></div>
     <form id="fN"><div class="field"><label class="f">Processo</label><select class="inp" name="proc" required>${opt(api.processos().map(p=>[p.id,cli(p.cli).nome+' · '+p.tipo]),pre.proc)}</select></div>
     <div class="field"><label class="f">Tipo de tarefa (catálogo)</label><select class="inp" name="tipo" id="ttSel">${opt(Object.keys(TAREFAS).map(k=>[k,k]))}</select></div>
@@ -937,24 +957,40 @@ function openNew(kind,pre={}){
     <div class="field"><label class="f">Hora (se for na agenda)</label><input class="inp" type="time" name="hora"></div></div>
     <div class="field"><label class="chips"><label><input type="checkbox" name="agenda"><span>Lançar na agenda</span></label></label><div class="hint">Obrigatório para ligação, reunião, assembleia, audiência e aula (R-24).</div></div>
     <div class="field"><label class="f">Comentário (objeto concreto da tarefa)</label><textarea class="inp" name="obs"></textarea></div>
-    <div class="foot"><button type="button" class="btn" data-close2>Cancelar</button><button class="btn pri">Lançar tarefa</button></div></form>`}
+    <div class="foot"><button type="button" class="btn" data-close2>Cancelar</button><button class="btn pri solid">${api.real?'Lançar no ADVBOX':'Lançar tarefa'}</button></div></form>`}
   m.innerHTML=h;m.classList.add('open');$('#scrim').classList.add('open');$('#newMenu').classList.remove('open');
   m.querySelector('[data-close]').addEventListener('click',closeAll);m.querySelector('[data-close2]').addEventListener('click',closeAll);
   const f=$('#fN');
   if(kind==='cliente'){let tp='PJ';$('#tpSeg').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{tp=b.dataset.tp;$('#tpSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#docL').textContent=tp==='PF'?'CPF':'CNPJ';f.doc.placeholder=tp==='PF'?'000.000.000-00':'00.000.000/0000-00'}));
-    f.addEventListener('submit',e=>{e.preventDefault();const c=api.addCliente({nome:f.nome.value.trim(),doc:f.doc.value.trim(),tp,contato:f.contato.value.trim(),tags:[...f.querySelectorAll('[name=tag]:checked')].map(x=>x.value)});
+    f.addEventListener('submit',async e=>{e.preventDefault();const tags=[...f.querySelectorAll('[name=tag]:checked')].map(x=>x.value);
+      if(api.real){await enviando(f,async()=>{const r=await api.grava('POST','/clientes',{name:f.nome.value.trim(),users_id:USERS[f.resp.value].advId,customers_origins_id:+f.origem.value,identification:f.doc.value.trim(),cellphone:f.contato.value.trim(),notes:tags.map(t=>'#'+t).join(' ')});
+        api.db.clientes.push({id:'C'+(r&&r.id||Date.now()),adv:r&&r.id,nome:f.nome.value.trim(),doc:f.doc.value.trim(),tp,contato:f.contato.value.trim(),tags});closeAll();toast('Cliente gravado no ADVBOX.');go('clientes')});return}
+      const c=api.addCliente({nome:f.nome.value.trim(),doc:f.doc.value.trim(),tp,contato:f.contato.value.trim(),tags});
       if(c.tags.includes('mensal'))api.addProcesso({cli:c.id,grupo:'E',tipo:'Atendimentos de assessoria mensal',fase:'Consultoria',etapa:'Atendimentos',resp:'controladoria',cnj:'—',pasta:''});
       closeAll();toast('Cliente cadastrado'+(c.tags.includes('mensal')?' e card de atendimentos criado.':'.'));go('clientes')})}
-  if(kind==='processo'){const fill=()=>{$('#tSel').innerHTML=opt(TIPOS_ACAO[$('#gSel').value].map(x=>[x,x]));$('#eSel').innerHTML=opt(FASES[$('#fSel').value].map(x=>[x,x]));
+  if(kind==='processo'){const fill=()=>{$('#tSel').innerHTML=opt((TIPOS_ACAO[$('#gSel').value]||[]).map(x=>[x,x]));$('#eSel').innerHTML=opt(FASES[$('#fSel').value].map(x=>[x,x]));
       const gr=$('#gSel').value,fa=$('#fSel').value;
       const first={A:'[Processual] Elaboração de petição inicial ou Análise da defesa',B:'[Processual] Elaboração de petição inicial ou Análise da defesa',C:'[Cobrança de Cotas] Análise pré-jurídica',D:'[Trabalhista] Análise da defesa',E:'[Consultivo] tarefa de produção (5 du do recebimento completo)',F:'Rotinas do card interno'}[gr];
       $('#pSug').innerHTML=`<b>Primeira tarefa sugerida:</b> ${esc(first)}<div class="hint">Quem recebe confere os documentos; faltando, lança a Cobrança de documentos do cliente (R-41).${fa==='Marketing'?' Lead entra em Marketing / Novo lead.':''}</div>`};
     $('#gSel').addEventListener('change',()=>{const map={C:'Judicial',D:'Judicial',E:'Consultoria',F:'Administrativo'};if(map[$('#gSel').value])$('#fSel').value=map[$('#gSel').value];fill()});$('#fSel').addEventListener('change',fill);fill();
-    f.addEventListener('submit',e=>{e.preventDefault();const p=api.addProcesso({cli:f.cli.value,grupo:f.grupo.value,tipo:f.tipo.value,fase:f.fase.value,etapa:f.etapa.value,resp:f.resp.value,cnj:f.cnj.value||'—',pasta:f.pasta.value});
+    f.addEventListener('submit',async e=>{e.preventDefault();
+      if(api.real){const c=cli(f.cli.value),st=ETAPA_ID[f.fase.value+'|'+f.etapa.value],tp=TIPOS_REAIS.find(t=>t.id==f.tipoReal.value);
+        if(!c.adv){toast('Escolha um cliente que já está no ADVBOX.');return}
+        await enviando(f,async()=>{const r=await api.grava('POST','/processos',{users_id:USERS[f.resp.value].advId,customers_id:[c.adv],stages_id:st,type_lawsuits_id:+f.tipoReal.value,process_number:f.cnj.value.trim(),folder:f.pasta.value.trim()});
+          const p={id:'L'+(r&&r.id||Date.now()),adv:r&&r.id,cli:c.id,grupo:tp.grupo,tipo:tp.nome,fase:f.fase.value,etapa:f.etapa.value,resp:f.resp.value,cnj:f.cnj.value||'—',pasta:f.pasta.value,dias:0};
+          api.db.processos.push(p);closeAll();toast('Processo gravado no ADVBOX em '+p.fase+' / '+p.etapa+'.');PF=p.fase;if(p.adv)openNew('tarefa',{proc:p.id});else go('processos')});return}
+      const p=api.addProcesso({cli:f.cli.value,grupo:f.grupo.value,tipo:f.tipo.value,fase:f.fase.value,etapa:f.etapa.value,resp:f.resp.value,cnj:f.cnj.value||'—',pasta:f.pasta.value});
       closeAll();toast('Processo cadastrado em '+p.fase+' / '+p.etapa+'.');PF=p.fase;openNew('tarefa',{proc:p.id})})}
   if(kind==='tarefa'){const sug=()=>{const t=TAREFAS[$('#ttSel').value];$('#tSug').innerHTML=`<b>Prazo padrão:</b> ${esc(t.prazo)} · <b>ao concluir:</b> ${esc(t.prox)}<div class="hint">Card vai para: ${esc(t.col)}</div>`;
       f.agenda.checked=/agenda/.test(t.prazo)};$('#ttSel').addEventListener('change',sug);sug();
-    f.addEventListener('submit',e=>{e.preventDefault();api.addTarefa({proc:f.proc.value,tipo:f.tipo.value,resp:f.resp.value,data:f.data.value,fatal:f.fatal.value,hora:f.hora.value,agenda:f.agenda.checked,obs:f.obs.value.trim()});
+    f.addEventListener('submit',async e=>{e.preventDefault();
+      if(api.real){const pr=proc(f.proc.value),t=TAREFAS[f.tipo.value],U=USERS[f.resp.value];
+        if(!pr.adv){toast('Escolha um processo que já está no ADVBOX.');return}
+        if(!t||!t.id||!U||!U.advId){toast('Tipo de tarefa ou responsável sem cadastro no ADVBOX.');return}
+        await enviando(f,async()=>{const r=await api.grava('POST','/tarefas',{from:(USERS[ME]&&USERS[ME].advId)||U.advId,tasks_id:t.id,lawsuits_id:pr.adv,start_date:f.data.value,guests:[U.advId],date_deadline:f.fatal.value,start_time:f.hora.value,comments:f.obs.value.trim(),display_schedule:f.agenda.checked||undefined});
+          api.db.tarefas.push({id:'n'+Date.now(),adv:r&&r.id,proc:pr.id,tipo:f.tipo.value,resp:f.resp.value,data:f.data.value,fatal:f.fatal.value,hora:f.hora.value,agenda:f.agenda.checked,obs:f.obs.value.trim(),done:false});
+          closeAll();toast('Tarefa lançada no ADVBOX.');go(CUR)});return}
+      api.addTarefa({proc:f.proc.value,tipo:f.tipo.value,resp:f.resp.value,data:f.data.value,fatal:f.fatal.value,hora:f.hora.value,agenda:f.agenda.checked,obs:f.obs.value.trim()});
       closeAll();toast('Tarefa lançada.');go(CUR)})}
   setTimeout(()=>{const x=m.querySelector('input:not([type=checkbox]),select');x&&x.focus()},50);
 }

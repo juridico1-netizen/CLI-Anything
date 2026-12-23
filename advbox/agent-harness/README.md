@@ -24,6 +24,7 @@ A API do ADVBOX só aceita chamadas de IPs liberados pelo suporte: rode no compu
 | `tasks list/get/create` | tarefas; `--status pending`, `--deadline-from/--deadline-to` para prazos |
 | `mirror --out <pasta>` | espelho diário para o Sistema PK (`espelho.js` + histórico) |
 | `report deadlines --days 5 --csv prazos.csv` | prazos pendentes em planilha |
+| `serve --dados <pasta dados>` | ponte local: o Sistema PK grava clientes, processos, tarefas, andamentos e mudança de etapa; registro em `~/SistemaPK/gravacoes.log` |
 
 ## Espelho às 19h (Agendador de Tarefas)
 
@@ -36,3 +37,7 @@ schtasks /Create /F /SC DAILY /ST 19:00 /TN "Espelho ADVBOX 19h" /TR "cli-anythi
 `pytest cli_anything/advbox/tests` (sem rede; o HTTP é simulado).
 
 Rotas mapeadas a partir do conector oficial `n8n-nodes-advbox` 1.0.54; o formato exato das respostas deve ser conferido com `--json` na primeira execução real.
+
+## Ponte de gravação
+
+`cli-anything-advbox serve --dados "\\servidor\pasta\Sistema PK\dados"` sobe a ponte na porta 8765 e grava `dados/ponte.js`, que a tela lê para saber onde gravar. Opcional no `config.env`: `PONTE_CHAVE=` (exige a chave nas gravações) e `DATA_FORMATO=br` (datas em DD/MM/AAAA, se o ADVBOX pedir).
