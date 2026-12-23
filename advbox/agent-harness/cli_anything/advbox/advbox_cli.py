@@ -413,7 +413,10 @@ def acessos_sincronizar(pasta, masters, lista):
     from . import acessos as A
     s = run(lambda: backend().settings()) or {}
     arq = _arq_acessos(pasta)
-    dados, novos = A.sincronizar(s.get("users", []) or [], A.ler(arq), set(masters))
+    try:
+        dados, novos = A.sincronizar(s.get("users", []) or [], A.ler(arq), set(masters))
+    except ValueError as e:
+        raise click.ClickException(str(e))
     A.gravar(arq, dados)
     onde = _lista_senhas(novos, lista) if novos else None
     out({"acessos": str(arq), "ativos": sum(1 for r in dados["usuarios"] if r.get("ativo", True)),

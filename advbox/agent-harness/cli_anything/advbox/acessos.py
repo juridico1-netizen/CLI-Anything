@@ -65,11 +65,16 @@ def ler(arq: Path) -> dict:
         return {"usuarios": []}
     txt = arq.read_text(encoding="utf-8")
     m = re.search(r"=\s*(\{.*\})\s*;?\s*$", txt, re.S)
-    return json.loads(m.group(1)) if m else {"usuarios": []}
+    if not m:
+        raise ValueError(f"{arq} existe mas não foi lido; nada foi alterado (confira o arquivo ou a cópia .bak)")
+    return json.loads(m.group(1))
 
 
 def gravar(arq: Path, dados: dict) -> None:
     arq.parent.mkdir(parents=True, exist_ok=True)
+    if arq.exists():
+        bak = arq.with_name(arq.name + ".bak")
+        bak.write_bytes(arq.read_bytes())
     tmp = arq.with_suffix(".tmp")
     tmp.write_text("window.PK_ACESSOS = " + json.dumps(dados, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
     os.replace(tmp, arq)
@@ -78,6 +83,8 @@ def gravar(arq: Path, dados: dict) -> None:
 def sincronizar(usuarios_adv: list, atual: dict, masters: set | None = None) -> tuple[dict, list]:
     """Inclui quem entrou no ADVBOX (com senha nova), mantém a senha de quem já tinha e
     desativa quem saiu. Devolve (acessos, [(login, nome, senha)] só dos novos)."""
+    if not [u for u in usuarios_adv if u.get("id")]:
+        raise ValueError("O ADVBOX não devolveu usuários; logins mantidos como estavam")
     masters = {sem_acento(m) for m in (masters or set())}
     regs = {("master" if r.get("login") == "master" else str(r.get("advId"))): r for r in atual.get("usuarios", [])}
     usados = {r["login"] for r in regs.values()}

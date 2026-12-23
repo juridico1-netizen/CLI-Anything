@@ -649,6 +649,8 @@ function pfx(tipo){return esc(tipo).replace(/^(\[[^\]]+\])/,'<span class="pfx">$
 let ME=null, AS=null; // AS = usuário que o master está vendo
 async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 let PASS_OK=null;
+/* master que também é usuário do ADVBOX: vê o painel de todos e grava com a própria identidade */
+function masterComo(advId){const P=USERS['u'+advId];Object.assign(USERS.master,{advId,nome:P.nome,ini:P.ini,papel:P.papel+' · master'})}
 async function confereSenha(senha,r){ /* PBKDF2-SHA256, mesmo cálculo do conector (acessos.py) */
   const b64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
   const ch=await crypto.subtle.importKey('raw',new TextEncoder().encode(senha),'PBKDF2',false,['deriveBits']);
@@ -662,8 +664,11 @@ $('#fLogin').addEventListener('submit',async e=>{
     const t=semAc($('#lu').value), r=A.usuarios.find(x=>x.ativo!==false&&(x.login===t||x.email===t||(x.advId&&LOGIN[t]==='u'+x.advId&&t.includes('.'))));
     const k=r&&(r.master||r.login==='master'?'master':'u'+r.advId);
     if(!r||!USERS[k]||!(await confereSenha($('#lp').value,r))){$('#lerr').textContent='Usuário ou senha incorretos.';return}
+    if(k==='master'&&r.advId&&USERS['u'+r.advId])masterComo(r.advId);
+    sessionStorage.setItem('pk_adv',r.advId||'');
     $('#lerr').textContent='';login(k);return;
   }
+  if(REAL){$('#lerr').textContent='Lista de logins não encontrada (dados/acessos.js). Avise o master.';return}
   let u=$('#lu').value.trim().toLowerCase(); u=LOGIN[semAc(u)]||u; const h=await sha($('#lp').value);
   if(!USERS[u]||h!==PASS_OK){$('#lerr').textContent='Usuário ou senha incorretos.';return}
   $('#lerr').textContent='';login(u);
@@ -672,7 +677,7 @@ document.querySelectorAll('.demo button').forEach(b=>b.addEventListener('click',
 function login(u){ME=u;AS=null;sessionStorage.setItem('pk_me',u);$('#login').style.display='none';$('#app').style.display='block';
   const U=USERS[u];$('#meAv').textContent=U.ini;$('#meName').textContent=U.nome;$('#meRole').textContent=U.papel;
   renderSync();buildNav();go(U.master?'master':'dia')}
-$('#logout').addEventListener('click',()=>{sessionStorage.removeItem('pk_me');location.hash='';location.reload()});
+$('#logout').addEventListener('click',()=>{sessionStorage.removeItem('pk_me');sessionStorage.removeItem('pk_adv');location.hash='';location.reload()});
 
 /* =========================================================
    6. NAVEGAÇÃO
@@ -1103,7 +1108,7 @@ function exportPDF(){const D=dadosRel();const w=window.open('','_blank');if(!w){
    ========================================================= */
 api.load();
 if(api.real){const d=document.querySelector('.demo');d.innerHTML='<b style="color:var(--ink2)">Dados reais do ADVBOX</b>, espelho de '+esc(fmtSync(ultimaSync()))+'.'+(window.PK_ACESSOS?'<br>Entre com o seu login (nome.sobrenome ou o e-mail do ADVBOX) e a senha que recebeu.':'<br>Usuário: nome.sobrenome (ex.: <code>gabriel.manganelli</code>) ou <code>master</code>. Senha provisória: <code>pk2027</code>.')}
-const saved=sessionStorage.getItem('pk_me');if(saved&&USERS[saved])login(saved);
+const saved=sessionStorage.getItem('pk_me');if(saved&&USERS[saved]&&(!REAL||window.PK_ACESSOS)){const a=sessionStorage.getItem('pk_adv');if(saved==='master'&&a&&USERS['u'+a])masterComo(+a);login(saved)}
 window.pkReset=()=>{api.reset();location.reload()}; // console: pkReset() volta aos dados de exemplo
 </script>
 </body>

@@ -181,3 +181,16 @@ def test_acessos_sincronizar_mantem_senha_e_desativa(tmp_path):
     l2 = {r["login"]: r for r in d2["usuarios"]}
     assert A.confere(senha["gabriel.lima"], l2["gabriel.lima"]) and l2["gabriel.souza"]["ativo"] is False
     assert all(s not in arq.read_text() for s in senha.values())
+
+
+def test_acessos_protege_contra_lista_vazia_e_arquivo_ilegivel(tmp_path):
+    import pytest
+    from cli_anything.advbox import acessos as A
+    d, _ = A.sincronizar([{"id": 1, "name": "Ana Souza"}], {"usuarios": []})
+    with pytest.raises(ValueError):
+        A.sincronizar([], d)
+    arq = tmp_path / "acessos.js"; arq.write_text("lixo")
+    with pytest.raises(ValueError):
+        A.ler(arq)
+    A.gravar(arq, d)
+    assert (tmp_path / "acessos.js.bak").read_text() == "lixo"
