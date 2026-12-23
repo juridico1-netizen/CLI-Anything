@@ -1506,9 +1506,9 @@ function atendimentosDe(p){const A=(window.ADVBOX_ESPELHO&&ADVBOX_ESPELHO.atendi
   return [...L.map(m=>{const d=String(m.date||m.created_at||'').slice(0,10),tx=limpaHtml(m.description||m.title||m.text||'');const g=tx.match(/^\[Atendimento · ([^·\]]+)(?: · (\d+) min)?\]\s*/);
     return{data:d,canal:g?g[1].trim():'',min:g&&g[2]?+g[2]:null,txt:g?tx.slice(g[0].length):tx}}),...loc].sort((a,b)=>a.data<b.data?1:-1)}
 const limpaHtml=s=>String(s||'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
-async function criarCardAtend(c){const st=ETAPA_ID['Consultoria|Atendimentos'];const tp=TIPOS_REAIS.find(t=>/outras demandas consultivas/i.test(t.nome))||TIPOS_REAIS.find(t=>/assessoria|consult|atendiment/i.test(t.grupo+' '+t.nome))||TIPOS_REAIS[0];
+async function criarCardAtend(c){const st=ETAPA_ID['Consultoria|Atendimentos'];const tp=TIPOS_REAIS.find(t=>/outras demandas consultivas/i.test(t.nome))||TIPOS_REAIS.find(t=>/assessoria mensal/i.test(t.nome))||TIPOS_REAIS.find(t=>/consult/i.test(t.grupo)&&/atendiment/i.test(t.nome))||TIPOS_REAIS[0];
   if(!api.real)return api.addProcesso({cli:c.id,grupo:'E',tipo:'Atendimentos de assessoria mensal',fase:'Consultoria',etapa:'Atendimentos',resp:ME,cnj:'—',pasta:'ATENDIMENTOS'});
-  if(!c.adv)throw new Error('Cliente sem cadastro no ADVBOX.');if(!st)throw new Error('Não achei a coluna Atendimentos no ADVBOX.');
+  if(!tp)throw new Error('Não achei o tipo de ação do consultivo no ADVBOX.');if(!c.adv)throw new Error('Cliente sem cadastro no ADVBOX.');if(!st)throw new Error('Não achei a coluna Atendimentos no ADVBOX.');
   const U=USERS[ME].advId?USERS[ME]:USERS[Object.keys(USERS).find(k=>USERS[k].advId)];
   const r=await api.grava('POST','/processos',{users_id:U.advId,customers_id:[c.adv],stages_id:st,type_lawsuits_id:tp.id,folder:'Atendimento consultivo '+c.nome});
   const p={id:'L'+(novoId(r)||Date.now()),adv:novoId(r),cli:c.id,grupo:tp.grupo,tipo:tp.nome,fase:'Consultoria',etapa:'Atendimentos',resp:ME,cnj:'—',pasta:'Atendimento consultivo '+c.nome,dias:0};api.db.processos.push(p);api._m=null;return p}
@@ -1531,7 +1531,7 @@ let TIPO_CLI_IDX=null;
 function tipoCliente(c){const L=window.PK_CLIENTES_TIPO;
   if(L&&!TIPO_CLI_IDX){TIPO_CLI_IDX={};['mensal','avulso','ex'].forEach(t=>((L[t==='ex'?'ex_clientes':t+'s'])||[]).forEach(x=>{TIPO_CLI_IDX[typeof x==='number'||/^\d+$/.test(x)?'#'+x:semAc(x)]=t}))}
   if(TIPO_CLI_IDX){const t=TIPO_CLI_IDX['#'+c.adv]||TIPO_CLI_IDX[semAc(c.nome)];if(t)return t}
-  const T=c.tags.map(semAc);if(T.includes('mensal'))return'mensal';if(T.includes('rescindido')||T.includes('reiscindido'))return'ex';
+  const T=c.tags.map(semAc);if(T.includes('mensal'))return'mensal';if(T.includes('rescindido')||T.includes('reiscindido')||T.includes('ex'))return'ex';
   if(T.includes('adverso'))return'adverso';if(T.includes('lead'))return'lead';return'avulso'}
 const TIPO_CLI={mensal:'Mensal',avulso:'Avulso',ex:'Ex-cliente',lead:'Lead',adverso:'Parte adversa'};
 
