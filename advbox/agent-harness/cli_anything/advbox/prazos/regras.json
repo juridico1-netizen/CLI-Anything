@@ -454,7 +454,7 @@
       "fatal": true
      },
      {
-      "tarefa": "[Trabalhista] Elaboração de defesa",
+      "tarefa": "[Processual] Elaboração de defesa",
       "vencimento": {
        "antes_do_fatal": 5
       },

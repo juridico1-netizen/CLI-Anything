@@ -196,7 +196,7 @@ def test_delegacao_trabalhista(tmp_path):
     fl.guarda([inti(c)])
     ids = fl.triar(c, tri("citacao", "x", 15), cad, REGRAS, HOJE)
     d = fl.lista()[0]["propostas"][1]
-    assert d["tarefa"] == "[Trabalhista] Elaboração de defesa" and {"vencimento", "prazo fatal"} <= set(d["falta"])
+    assert d["tarefa"] == "[Processual] Elaboração de defesa" and {"vencimento", "prazo fatal"} <= set(d["falta"])
     assert fl.vencimento_para(ids[1], "2027-03-12", HOJE) == "2027-03-05"
     assert fl.vencimento_para(ids[0], "2027-03-12", HOJE) is None
 
