@@ -738,10 +738,13 @@ function adaptarEspelho(E){
   /* tarefas: no ADVBOX a conclusão é por usuário; aqui vira uma linha por responsável ainda pendente */
   const procIds=new Set(processos.map(p=>p.id)),tarefas=[];
   const limpa=s=>String(s||'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
-  (E.tarefas||[]).forEach(t=>{const d=String(t.date||'');const data=d.slice(0,10),hora=d.slice(11,16);
+  /* hora padrão do ADVBOX: quando um mesmo horário aparece em boa parte das tarefas (ex.: 06:00), não é hora marcada */
+  const fr={};(E.tarefas||[]).forEach(t=>{const h=String(t.date||'').slice(11,16);if(h)fr[h]=(fr[h]||0)+1});
+  const nT=(E.tarefas||[]).length||1,semHora=new Set(['00:00',...Object.keys(fr).filter(h=>fr[h]/nT>.2)]);
+  (E.tarefas||[]).forEach(t=>{const d=String(t.date||'');const data=d.slice(0,10),hora0=d.slice(11,16),hora=semHora.has(hora0)?'':hora0;
     let proc=t.lawsuits_id?'L'+t.lawsuits_id:'L0';if(!procIds.has(proc))proc='L0';
     (t.users||[]).filter(u=>!u.completed).forEach(u=>tarefas.push({id:t.id+'-'+u.user_id,adv:t.id,proc,tipo:nomeTarefa(t.task||'Tarefa'),
-      resp:garanteUser(u.user_id,u.name),data:data||'',fatal:t.date_deadline||'',hora:hora&&hora!=='00:00'?hora:'',agenda:!!(hora&&hora!=='00:00'),
+      resp:garanteUser(u.user_id,u.name),data:data||'',fatal:t.date_deadline||'',hora,agenda:!!hora,
       obs:limpa(t.notes).slice(0,240),done:false,semData:!data}))});
   if(tarefas.some(t=>t.proc==='L0')){processos.push({id:'L0',cli:'C0',grupo:'—',tipo:'Tarefa sem processo',fase:'Administrativo',etapa:'Administrativo interno',resp:'u0',cnj:'—',pasta:'',dias:null});garanteUser(0)}
   /* tipos de tarefa do catálogo real, com a sugestão do fluxo quando o nome bate */
@@ -971,7 +974,7 @@ function vMaster(){
 }
 
 let AG_MODO=localStorage.getItem('pk_ag_modo')||'semana', AG_DATA=null, AG_MINI=null, AG_PESS=null, AG_FDS=localStorage.getItem('pk_ag_fds')==='1';
-const AG_H0=7, AG_H1=21, AG_PX=48;
+let AG_H0=7, AG_H1=21; const AG_PX=48;
 const dIso=d=>iso(d), dDe=s=>new Date(s+'T00:00');
 const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const DOWL=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
@@ -1004,6 +1007,7 @@ function vAgenda(){
   if(!AG_PESS)AG_PESS=new Set([who()]);
   if(AS&&!AG_PESS.has(AS))AG_PESS=new Set([AS]);
   const dias=agDias(),ev=agEventos(dias);
+  const hs=dias.flatMap(d=>ev[d].hora.map(t=>+t.hora.slice(0,2)));AG_H0=Math.min(7,...hs);AG_H1=Math.max(21,...hs.map(h=>h+1));
   const pessoas=VE_EQUIPE()?Object.keys(USERS).filter(k=>!USERS[k].master&&noEscopo(k)&&!/não identificado|Fora do cadastro/.test(USERS[k].nome+USERS[k].papel)).sort((a,b)=>(b===ME)-(a===ME)||USERS[a].nome.localeCompare(USERS[b].nome)):[];
   const cols=dias.length;
   let corpo='';
