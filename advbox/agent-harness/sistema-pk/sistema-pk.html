@@ -373,6 +373,67 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .msgt form{display:flex;gap:10px;padding:12px 92px 12px 14px;border-top:1px solid var(--line)}
 .msgt textarea{flex:1;height:44px;min-height:44px;max-height:140px;resize:none;padding:11px 12px}
 @media (max-width:860px){.msgw{grid-template-columns:1fr;height:auto}.msgt{height:70vh}}
+/* ---------- Agenda (estilo Google Agenda) ---------- */
+:root,[data-theme=noite]{--agT:#8FB3EE}
+[data-theme=dia]{--agT:#3B6FD1}
+.agw{display:grid;grid-template-columns:250px 1fr;gap:16px}
+.agside{display:flex;flex-direction:column;gap:14px;align-self:start;position:sticky;top:16px}
+.mini{padding:14px}
+.mini .mh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:13.5px;font-weight:600}
+.mini .mh button{background:none;border:0;color:var(--ink2);cursor:pointer;width:28px;height:28px;border-radius:50%}
+.mini .mh button:hover{background:var(--rail)}
+.mini .g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.mini .g span{font-size:10.5px;color:var(--ink3);padding:2px 0}
+.mini .g button{position:relative;height:28px;border:0;border-radius:50%;background:none;color:var(--ink);font-size:12px;cursor:pointer}
+.mini .g button:hover{background:var(--rail)}
+.mini .g button.fora{color:var(--ink3);opacity:.6}
+.mini .g button.hoje{color:var(--acc);font-weight:700}
+.mini .g button.sel{background:var(--acc);color:var(--accInk);font-weight:700}
+.mini .g button.tem::after{content:"";position:absolute;left:50%;bottom:2px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--accT)}
+.mini .g button.sel.tem::after{background:var(--accInk)}
+.agpes{padding:14px}
+.agpes h4{margin:0 0 8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
+.agpes label{display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 0;cursor:pointer}
+.agpes input{accent-color:var(--acc);width:15px;height:15px}
+.agbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.agbar h2{margin:0;font-size:20px;min-width:220px}
+.agbar .nav2 button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line2);background:var(--glass2);color:var(--ink);cursor:pointer}
+.agcal{padding:0;overflow:hidden}
+.aghead{display:grid;border-bottom:1px solid var(--line)}
+.aghead .c{padding:8px 4px 6px;text-align:center;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);cursor:pointer}
+.aghead .c b{display:block;margin:4px auto 0;width:34px;height:34px;line-height:34px;border-radius:50%;font-size:18px;letter-spacing:0;color:var(--ink);font-weight:500}
+.aghead .c.hoje{color:var(--acc)}.aghead .c.hoje b{background:var(--acc);color:var(--accInk);font-weight:700}
+.agall{display:grid;border-bottom:1px solid var(--line);min-height:30px}
+.agall .c{border-left:1px solid var(--line);padding:3px;display:flex;flex-direction:column;gap:2px;min-width:0;cursor:copy}
+.agall .lab,.aggrid .hr{font-size:10.5px;color:var(--ink3);text-align:right;padding:4px 8px 0 0}
+.chip{display:block;font-size:11.5px;line-height:1.35;padding:2px 7px;border-radius:6px;background:var(--rail);border-left:3px solid var(--agT);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;color:var(--ink)}
+.chip.prazo{border-left-color:var(--err);background:color-mix(in srgb,var(--err) 16%,transparent)}
+.chip.aud{border-left-color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,transparent)}
+.chip.reu{border-left-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,transparent)}
+.chip.mais{background:none;border:0;color:var(--ink3);padding-left:4px}
+.chip:hover{filter:brightness(1.15)}
+.agscroll{max-height:calc(100vh - 290px);min-height:380px;overflow:auto;position:relative}
+.aggrid{display:grid;position:relative}
+.aggrid .hr{height:48px;border-top:1px solid transparent;transform:translateY(-7px)}
+.aggrid .col{position:relative;border-left:1px solid var(--line);background:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px 48px);cursor:copy}
+.aggrid .col.hoje{background-color:color-mix(in srgb,var(--acc) 4%,transparent)}
+.blk{position:absolute;left:2px;right:2px;border-radius:8px;padding:4px 7px;font-size:11.5px;line-height:1.3;overflow:hidden;cursor:pointer;border-left:3px solid var(--agT);
+  background:color-mix(in srgb,var(--agT) 22%,var(--solid));box-shadow:0 4px 14px -8px rgba(0,0,0,.6);transition:transform .2s var(--spring)}
+.blk:hover{transform:scale(1.02);z-index:3}
+.blk b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.blk span{display:block;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.blk.aud{border-left-color:var(--acc);background:color-mix(in srgb,var(--acc) 26%,var(--solid))}
+.blk.reu{border-left-color:var(--ok);background:color-mix(in srgb,var(--ok) 22%,var(--solid))}
+.blk.prazo{border-left-color:var(--err);background:color-mix(in srgb,var(--err) 22%,var(--solid))}
+.agora{position:absolute;left:0;right:0;height:2px;background:var(--err);z-index:4;pointer-events:none}
+.agora::before{content:"";position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--err)}
+.agmes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.agmes .dh{padding:8px;text-align:center;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);border-bottom:1px solid var(--line)}
+.agmes .cel{min-height:112px;border-left:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px;display:flex;flex-direction:column;gap:2px;min-width:0;cursor:copy}
+.agmes .cel:nth-child(7n+1){border-left:0}
+.agmes .cel .n{align-self:center;width:26px;height:26px;line-height:26px;text-align:center;border-radius:50%;font-size:12.5px;cursor:pointer}
+.agmes .cel.fora .n{color:var(--ink3);opacity:.6}
+.agmes .cel.hoje .n{background:var(--acc);color:var(--accInk);font-weight:700}
+@media (max-width:1100px){.agw{grid-template-columns:1fr}.agside{position:static;flex-direction:row;flex-wrap:wrap}.agside>*{flex:1;min-width:240px}}
 </style>
 <script>document.documentElement.dataset.theme=localStorage.getItem("pk_tema")||"noite"</script>
 </head>
@@ -909,24 +970,86 @@ function vMaster(){
   $('#view').querySelectorAll('[data-p]').forEach(li=>li.addEventListener('click',()=>openProc(li.dataset.p)));
 }
 
-let AG_ALL=false, AG_OFF=0;
+let AG_MODO=localStorage.getItem('pk_ag_modo')||'semana', AG_DATA=null, AG_MINI=null, AG_PESS=null, AG_FDS=localStorage.getItem('pk_ag_fds')==='1';
+const AG_H0=7, AG_H1=21, AG_PX=48;
+const dIso=d=>iso(d), dDe=s=>new Date(s+'T00:00');
+const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const DOWL=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+function agKind(t,d){if(t.fatal===d&&(!t.hora||t.data!==d))return'prazo';return/Audiência/i.test(t.tipo)?'aud':/Reunião|ligação|assembleia/i.test(t.tipo)?'reu':''}
+function agEventos(dias){
+  const P=AG_PESS||new Set([who()]);const T=api.tarefas().filter(t=>!t.done&&P.has(t.resp));const set=new Set(dias);const ev={};dias.forEach(d=>ev[d]={dia:[],hora:[]});
+  T.forEach(t=>{if(t.data&&set.has(t.data)){if(t.hora)ev[t.data].hora.push(t);else if(t.fatal!==t.data)ev[t.data].dia.push(t)}
+    if(t.fatal&&set.has(t.fatal)&&!(t.hora&&t.data===t.fatal))ev[t.fatal].dia.push(t)});
+  dias.forEach(d=>ev[d].dia.sort((a,b)=>(agKind(b,d)==='prazo')-(agKind(a,d)==='prazo')));
+  return ev}
+function agTitulo(t,d){const x=t.tipo.replace(/^\[[^\]]+\]\s*/,'');return (agKind(t,d)==='prazo'?'Prazo fatal: ':'')+x}
+function agQuem(t){return (AG_PESS&&AG_PESS.size>1)?' · '+USERS[t.resp].nome.split(' ')[0]:''}
+function agChip(t,d){return`<span class="chip ${agKind(t,d)}" data-p="${t.proc}" title="${esc(agTitulo(t,d)+' · '+cli(proc(t.proc).cli).nome+' · '+USERS[t.resp].nome)}">${t.hora&&t.data===d?t.hora+' ':''}${esc(agTitulo(t,d))}${esc(agQuem(t))}</span>`}
+function agDias(){const a=dDe(AG_DATA);
+  if(AG_MODO==='dia')return[AG_DATA];
+  if(AG_MODO==='semana'){const seg=new Date(a);seg.setDate(a.getDate()-((a.getDay()+6)%7));return[...Array(AG_FDS?7:5)].map((_,i)=>{const d=new Date(seg);d.setDate(seg.getDate()+i);return dIso(d)})}
+  const ini=new Date(a.getFullYear(),a.getMonth(),1);ini.setDate(1-((ini.getDay()+6)%7));return[...Array(42)].map((_,i)=>{const d=new Date(ini);d.setDate(ini.getDate()+i);return dIso(d)})}
+function agRotulo(dias){const a=dDe(AG_DATA);if(AG_MODO==='mes')return MESES[a.getMonth()]+' de '+a.getFullYear();
+  if(AG_MODO==='dia')return DOWL[a.getDay()]+', '+a.getDate()+' de '+MESES[a.getMonth()];
+  const x=dDe(dias[0]),y=dDe(dias[dias.length-1]);return x.getMonth()===y.getMonth()?x.getDate()+' a '+y.getDate()+' de '+MESES[x.getMonth()]+' '+x.getFullYear():x.getDate()+' '+MESES[x.getMonth()].slice(0,3)+' a '+y.getDate()+' '+MESES[y.getMonth()].slice(0,3)+' '+y.getFullYear()}
+function agMove(n){const a=dDe(AG_DATA);if(AG_MODO==='dia')a.setDate(a.getDate()+n);else if(AG_MODO==='semana')a.setDate(a.getDate()+7*n);else a.setMonth(a.getMonth()+n,1);AG_DATA=dIso(a);AG_MINI=AG_DATA.slice(0,7);vAgenda()}
+function agMini(){const [y,m]=AG_MINI.split('-').map(Number);const ini=new Date(y,m-1,1);ini.setDate(1-((ini.getDay()+6)%7));
+  const dias=[...Array(42)].map((_,i)=>{const d=new Date(ini);d.setDate(ini.getDate()+i);return dIso(d)});const ev=agEventos(dias);
+  const sem=agDias();return`<div class="mh"><span>${MESES[m-1]} ${y}</span><span><button data-mm="-1" aria-label="Mês anterior">‹</button><button data-mm="1" aria-label="Próximo mês">›</button></span></div>
+  <div class="g">${['S','T','Q','Q','S','S','D'].map(x=>`<span>${x}</span>`).join('')}${dias.map(d=>`<button data-md="${d}" class="${+d.slice(5,7)!==m?'fora':''} ${d===HOJE?'hoje':''} ${AG_MODO!=='mes'&&sem.includes(d)||d===AG_DATA?'sel':''} ${ev[d].dia.length+ev[d].hora.length?'tem':''}">${+d.slice(8)}</button>`).join('')}</div>`}
+function agLanes(L){L.sort((a,b)=>a.hora<b.hora?-1:1);const fim=[];const out=L.map(t=>{const [h,mi]=t.hora.split(':').map(Number);const ini=h*60+mi,f=ini+60;let lane=fim.findIndex(x=>x<=ini);if(lane<0){lane=fim.length;fim.push(f)}else fim[lane]=f;return{t,ini,lane}});
+  return out.map(o=>({...o,n:Math.max(...out.filter(p=>Math.abs(p.ini-o.ini)<60).map(p=>p.lane))+1}))}
 function vAgenda(){
-  const u=who(),master=VE_EQUIPE();
-  const mon=new Date(TODAY);mon.setDate(mon.getDate()-((mon.getDay()+6)%7)+AG_OFF*7);
-  const days=[...Array(5)].map((_,i)=>{const d=new Date(mon);d.setDate(d.getDate()+i);return iso(d)});
-  const T=api.tarefas().filter(t=>!t.done&&(AG_ALL||t.resp===u));
-  const kind=t=>t.fatal&&t.fatal===t.data&&!t.agenda?'prazo':/Audiência/.test(t.tipo)?'aud':/Reunião/.test(t.tipo)?'reu':'';
+  if(!AG_DATA){AG_DATA=HOJE;AG_MINI=HOJE.slice(0,7)}
+  if(!AG_PESS)AG_PESS=new Set([who()]);
+  if(AS&&!AG_PESS.has(AS))AG_PESS=new Set([AS]);
+  const dias=agDias(),ev=agEventos(dias);
+  const pessoas=VE_EQUIPE()?Object.keys(USERS).filter(k=>!USERS[k].master&&noEscopo(k)&&!/não identificado|Fora do cadastro/.test(USERS[k].nome+USERS[k].papel)).sort((a,b)=>(b===ME)-(a===ME)||USERS[a].nome.localeCompare(USERS[b].nome)):[];
+  const cols=dias.length;
+  let corpo='';
+  if(AG_MODO==='mes'){const m=+AG_DATA.slice(5,7);
+    corpo=`<div class="agmes">${['seg','ter','qua','qui','sex','sáb','dom'].map(x=>`<div class="dh">${x}</div>`).join('')}${dias.map(d=>{const L=[...ev[d].hora.sort((a,b)=>a.hora<b.hora?-1:1),...ev[d].dia];
+      return`<div class="cel ${+d.slice(5,7)!==m?'fora':''} ${d===HOJE?'hoje':''}" data-novo="${d}"><span class="n" data-dia="${d}">${+d.slice(8)}</span>${L.slice(0,3).map(t=>agChip(t,d)).join('')}${L.length>3?`<span class="chip mais" data-dia="${d}">+ ${L.length-3} mais</span>`:''}</div>`}).join('')}</div>`}
+  else{const gc=`grid-template-columns:56px repeat(${cols},minmax(0,1fr))`;const lim=AG_MODO==='dia'?12:3;
+    corpo=`<div class="aghead" style="${gc}"><div></div>${dias.map(d=>{const x=dDe(d);return`<div class="c ${d===HOJE?'hoje':''}" data-dia="${d}">${DOWL[x.getDay()].slice(0,3)}<b>${x.getDate()}</b></div>`}).join('')}</div>
+    <div class="agall" style="${gc}"><div class="lab">dia todo</div>${dias.map(d=>{const L=ev[d].dia;return`<div class="c" data-novo="${d}">${L.slice(0,lim).map(t=>agChip(t,d)).join('')}${L.length>lim?`<span class="chip mais" data-dia="${d}">+ ${L.length-lim} mais</span>`:''}</div>`}).join('')}</div>
+    <div class="agscroll" id="agScroll"><div class="aggrid" style="${gc}"><div>${[...Array(AG_H1-AG_H0)].map((_,i)=>`<div class="hr">${i?pad(AG_H0+i)+':00':''}</div>`).join('')}</div>
+    ${dias.map(d=>{const now=new Date(),mn=now.getHours()*60+now.getMinutes();
+      return`<div class="col ${d===HOJE?'hoje':''}" data-novo="${d}" style="height:${(AG_H1-AG_H0)*AG_PX}px">${agLanes(ev[d].hora).map(({t,ini,lane,n})=>{const top=Math.max(0,(ini-AG_H0*60)/60*AG_PX),k=agKind(t,d);
+        return`<div class="blk ${k}" data-p="${t.proc}" style="top:${top}px;height:${AG_PX-3}px;left:calc(${lane/n*100}% + 2px);width:calc(${100/n}% - 4px)" title="${esc(agTitulo(t,d)+' · '+cli(proc(t.proc).cli).nome+' · '+USERS[t.resp].nome)}"><b>${t.hora} ${esc(agTitulo(t,d))}</b><span>${esc(cli(proc(t.proc).cli).nome)}${esc(agQuem(t))}</span></div>`}).join('')}
+      ${d===HOJE&&mn>=AG_H0*60&&mn<AG_H1*60?`<div class="agora" style="top:${(mn-AG_H0*60)/60*AG_PX}px"></div>`:''}</div>`}).join('')}</div></div>`}
   $('#view').innerHTML=`
-  <div class="ph"><div><div class="over">Agenda</div><h2>Semana de ${fmt(days[0])} a ${fmt(days[4])}</h2><p>Compromissos com hora e tarefas com prazo, como no "Lançar na agenda" do ADVBOX.</p></div><div class="sp"></div>
-    ${master||AS?`<div class="seg"><button class="${AG_ALL?'':'on'}" data-ag="0">${AS?'Desta pessoa':'Minha'}</button><button class="${AG_ALL?'on':''}" data-ag="1">Todos</button></div>`:''}
-    <div class="seg"><button data-wk="-1">Anterior</button><button data-wk="0" class="${AG_OFF===0?'on':''}">Esta semana</button><button data-wk="1">Próxima</button></div></div>
-  <div class="legend" style="margin-bottom:12px"><span><i style="background:var(--err)"></i>Prazo fatal</span><span><i style="background:var(--gold)"></i>Audiência</span><span><i style="background:var(--ok)"></i>Reunião</span><span><i style="background:var(--blueT)"></i>Tarefa</span></div>
-  <div class="week">${days.map(d=>{const evs=T.filter(t=>t.data===d||t.fatal===d).sort((a,b)=>(a.hora||'99')<(b.hora||'99')?-1:1);
-    return `<div class="day ${d===HOJE?'today':''}"><h4><span>${fmtLong(d)}</span><span class="muted">${evs.length||''}</span></h4>
-    ${evs.map(t=>`<div class="ev ${t.agenda?kind(t):t.fatal===d?'prazo':kind(t)}" data-p="${t.proc}"><b>${t.hora?t.hora+' · ':''}${esc(t.tipo.replace(/^\[[^\]]+\]\s*/,''))}</b><span>${esc(cli(proc(t.proc).cli).nome)}${AG_ALL?' · '+esc(USERS[t.resp].nome.split(' ')[0]):''}${t.fatal===d?' · prazo fatal':''}</span></div>`).join('')||'<div class="muted" style="font-size:12.5px">Livre</div>'}</div>`}).join('')}</div>`;
-  $('#view').querySelectorAll('[data-ag]').forEach(b=>b.addEventListener('click',()=>{AG_ALL=b.dataset.ag==='1';vAgenda()}));
-  $('#view').querySelectorAll('[data-wk]').forEach(b=>b.addEventListener('click',()=>{const v=+b.dataset.wk;AG_OFF=v===0?0:AG_OFF+v;vAgenda()}));
-  $('#view').querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>openProc(b.dataset.p)));
+  <div class="agw"><div class="agside">
+    <button class="btn pri solid" id="agNovo" style="align-self:flex-start">${ic('task')}Novo compromisso</button>
+    <div class="card mini" id="agMini">${agMini()}</div>
+    ${pessoas.length?`<div class="card agpes"><h4>Agendas</h4>${pessoas.map(k=>`<label><input type="checkbox" data-pe="${k}" ${AG_PESS.has(k)?'checked':''}>${esc(USERS[k].nome)}${k===ME?' (você)':''}</label>`).join('')}
+      <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" data-pall="1">Todas</button><button class="btn sm" data-pall="0">Só a minha</button></div></div>`:''}
+    <div class="legend" style="flex-direction:column;gap:6px"><span><i style="background:var(--err)"></i>Prazo fatal</span><span><i style="background:var(--acc)"></i>Audiência</span><span><i style="background:var(--ok)"></i>Reunião, ligação, assembleia</span><span><i style="background:var(--agT)"></i>Tarefa</span></div>
+  </div><div>
+    <div class="agbar"><button class="btn" id="agHoje">Hoje</button><span class="nav2"><button data-mv="-1" aria-label="Anterior">‹</button> <button data-mv="1" aria-label="Próximo">›</button></span>
+      <h2>${esc(agRotulo(dias))}</h2><span class="sp" style="flex:1"></span>
+      ${AG_MODO==='semana'?`<label class="chips" style="margin:0"><label><input type="checkbox" id="agFds" ${AG_FDS?'checked':''}><span>Sáb. e dom.</span></label></label>`:''}
+      <div class="seg">${[['dia','Dia'],['semana','Semana'],['mes','Mês']].map(([k,l])=>`<button class="${AG_MODO===k?'on':''}" data-modo="${k}">${l}</button>`).join('')}</div></div>
+    <div class="card agcal">${corpo}</div>
+    <p class="hint">Clique num horário livre para lançar um compromisso já com a data e a hora. Compromisso com hora sai do campo "Lançar na agenda" do ADVBOX; prazo fatal aparece em "dia todo".</p>
+  </div></div>`;
+  const V=$('#view');
+  const sc=$('#agScroll');if(sc){const h=new Date().getHours();sc.scrollTop=Math.max(0,((dias.includes(HOJE)?Math.max(h-1,8):8)-AG_H0)*AG_PX)}
+  V.querySelectorAll('[data-modo]').forEach(b=>b.addEventListener('click',()=>{AG_MODO=b.dataset.modo;localStorage.setItem('pk_ag_modo',AG_MODO);vAgenda()}));
+  V.querySelectorAll('[data-mv]').forEach(b=>b.addEventListener('click',()=>agMove(+b.dataset.mv)));
+  $('#agHoje').addEventListener('click',()=>{AG_DATA=HOJE;AG_MINI=HOJE.slice(0,7);vAgenda()});
+  const fds=$('#agFds');if(fds)fds.addEventListener('change',()=>{AG_FDS=fds.checked;localStorage.setItem('pk_ag_fds',AG_FDS?'1':'0');vAgenda()});
+  const ligaMini=()=>{$('#agMini').querySelectorAll('[data-mm]').forEach(b=>b.addEventListener('click',()=>{const [y,m]=AG_MINI.split('-').map(Number);const d=new Date(y,m-1+(+b.dataset.mm),1);AG_MINI=dIso(d).slice(0,7);$('#agMini').innerHTML=agMini();ligaMini()}));
+    $('#agMini').querySelectorAll('[data-md]').forEach(b=>b.addEventListener('click',()=>{AG_DATA=b.dataset.md;AG_MINI=AG_DATA.slice(0,7);vAgenda()}))};ligaMini();
+  V.querySelectorAll('[data-pe]').forEach(c=>c.addEventListener('change',()=>{if(c.checked)AG_PESS.add(c.dataset.pe);else AG_PESS.delete(c.dataset.pe);if(!AG_PESS.size)AG_PESS.add(ME);vAgenda()}));
+  V.querySelectorAll('[data-pall]').forEach(b=>b.addEventListener('click',()=>{AG_PESS=b.dataset.pall==='1'?new Set(pessoas):new Set([ME]);vAgenda()}));
+  V.querySelectorAll('[data-dia]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();AG_DATA=b.dataset.dia;AG_MINI=AG_DATA.slice(0,7);AG_MODO='dia';vAgenda()}));
+  V.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();openProc(b.dataset.p)}));
+  const resp=()=>AG_PESS.size===1?[...AG_PESS][0]:ME;
+  V.querySelectorAll('.aggrid .col[data-novo]').forEach(c=>c.addEventListener('click',e=>{if(e.target!==c)return;const y=e.offsetY,min=Math.floor(y/AG_PX*2)*30+AG_H0*60;
+    openNew('tarefa',{data:c.dataset.novo,hora:pad(Math.floor(min/60))+':'+pad(min%60),agenda:true,resp:resp()})}));
+  V.querySelectorAll('.agall [data-novo],.agmes [data-novo]').forEach(c=>c.addEventListener('click',e=>{if(e.target!==c)return;openNew('tarefa',{data:c.dataset.novo,resp:resp()})}));
+  $('#agNovo').addEventListener('click',()=>openNew('tarefa',{data:AG_DATA,agenda:true,resp:resp()}));
 }
 
 let PF='Judicial', P_MINE=false;
@@ -1078,10 +1201,10 @@ function openNew(kind,pre={}){
     <form id="fN"><div class="field"><label class="f">Processo</label><select class="inp" name="proc" required>${opt(api.processos().map(p=>[p.id,cli(p.cli).nome+' · '+p.tipo]),pre.proc)}</select></div>
     <div class="field"><label class="f">Tipo de tarefa (catálogo)</label><select class="inp" name="tipo" id="ttSel">${opt(Object.keys(TAREFAS).map(k=>[k,k]))}</select></div>
     <div class="sugg" id="tSug"></div>
-    <div class="row2"><div class="field"><label class="f">Responsável</label><select class="inp" name="resp">${peopleOpt(ME in USERS&&!USERS[ME].master?ME:'ana')}</select></div>
-    <div class="field"><label class="f">Data da tarefa</label><input class="inp" type="date" name="data" value="${HOJE}" required></div></div>
+    <div class="row2"><div class="field"><label class="f">Responsável</label><select class="inp" name="resp">${peopleOpt(pre.resp&&USERS[pre.resp]&&!USERS[pre.resp].master?pre.resp:ME in USERS&&!USERS[ME].master?ME:USERS.ana?'ana':'')}</select></div>
+    <div class="field"><label class="f">Data da tarefa</label><input class="inp" type="date" name="data" value="${pre.data||HOJE}" required></div></div>
     <div class="row2"><div class="field"><label class="f">Prazo fatal</label><input class="inp" type="date" name="fatal"></div>
-    <div class="field"><label class="f">Hora (se for na agenda)</label><input class="inp" type="time" name="hora"></div></div>
+    <div class="field"><label class="f">Hora (se for na agenda)</label><input class="inp" type="time" name="hora" value="${pre.hora||''}"></div></div>
     <div class="field"><label class="chips"><label><input type="checkbox" name="agenda"><span>Lançar na agenda</span></label></label><div class="hint">Obrigatório para ligação, reunião, assembleia, audiência e aula (R-24).</div></div>
     <div class="field"><label class="f">Comentário (objeto concreto da tarefa)</label><textarea class="inp" name="obs"></textarea></div>
     <div class="foot"><button type="button" class="btn" data-close2>Cancelar</button><button class="btn pri solid">${api.real?'Lançar no ADVBOX':'Lançar tarefa'}</button></div></form>`}
@@ -1109,7 +1232,7 @@ function openNew(kind,pre={}){
       const p=api.addProcesso({cli:f.cli.value,grupo:f.grupo.value,tipo:f.tipo.value,fase:f.fase.value,etapa:f.etapa.value,resp:f.resp.value,cnj:f.cnj.value||'—',pasta:f.pasta.value});
       closeAll();toast('Processo cadastrado em '+p.fase+' / '+p.etapa+'.');PF=p.fase;openNew('tarefa',{proc:p.id})})}
   if(kind==='tarefa'){const sug=()=>{const t=TAREFAS[$('#ttSel').value];$('#tSug').innerHTML=`<b>Prazo padrão:</b> ${esc(t.prazo)} · <b>ao concluir:</b> ${esc(t.prox)}<div class="hint">Card vai para: ${esc(t.col)}</div>`;
-      f.agenda.checked=/agenda/.test(t.prazo)};$('#ttSel').addEventListener('change',sug);sug();
+      f.agenda.checked=/agenda/.test(t.prazo)||!!pre.agenda};$('#ttSel').addEventListener('change',sug);sug();
     f.addEventListener('submit',async e=>{e.preventDefault();
       if(api.real){const pr=proc(f.proc.value),t=TAREFAS[f.tipo.value],U=USERS[f.resp.value];
         if(!pr.adv){toast('Escolha um processo que já está no ADVBOX.');return}
