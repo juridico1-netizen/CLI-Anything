@@ -1492,7 +1492,7 @@ function concluirTarefa(id,rer){const t=api.db.tarefas.find(x=>x.id===id);if(!t)
 
 /* --- agenda própria: um card por pessoa em Administrativo / Administrativo interno --- */
 const pastaAgenda=k=>'AGENDA - '+semAc(USERS[k].nome).toUpperCase();
-function minhaAgenda(k){return api.db.processos.find(p=>p.resp===k&&p.pasta!==PASTA_COMUM&&/agenda/i.test(p.etapa||'')&&/agenda/i.test(p.tipo+' '+(p.pasta||'')))||api.db.processos.find(p=>p.resp===k&&/^agenda\s*-/i.test(p.pasta||''))}
+function minhaAgenda(k){return api.db.processos.find(p=>p.resp===k&&p.pasta!==PASTA_COMUM&&/agenda/i.test(p.etapa||'')&&/agenda/i.test(p.tipo+' '+(p.pasta||'')))||api.db.processos.find(p=>p.resp===k&&p.pasta!==PASTA_COMUM&&/^agenda\s*-/i.test(p.pasta||''))}
 /* agenda comum do escritório: um processo do cadastro do escritório, separado das agendas individuais */
 const PASTA_COMUM='AGENDA - ESCRITORIO';
 function agendaComum(){const c=clienteEscritorio();return c&&api.db.processos.find(p=>p.cli===c.id&&/agenda/i.test(p.tipo+' '+(p.pasta||'')+' '+p.etapa)&&/escrit|comum|geral|panini/i.test(p.pasta||''))}
