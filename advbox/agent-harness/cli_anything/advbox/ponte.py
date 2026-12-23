@@ -76,8 +76,14 @@ def criar_servidor(b: AdvboxBackend, host: str, porta: int, log: Path, chave: st
     class H(BaseHTTPRequestHandler):
         server_version = "PontePK/0.1"
 
+        def _origem_ok(self):
+            # A tela é aberta da pasta (file://), que manda Origin "null". Site da internet manda o próprio
+            # endereço: recusado, para uma página aberta no navegador não conseguir gravar no ADVBOX.
+            o = self.headers.get("Origin")
+            return o in (None, "null")
+
         def _cors(self):
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Origin", "null")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "Content-Type, X-PK-Usuario, X-PK-Chave")
             self.send_header("Access-Control-Allow-Private-Network", "true")
@@ -105,6 +111,8 @@ def criar_servidor(b: AdvboxBackend, host: str, porta: int, log: Path, chave: st
             self._resp(404, {"erro": "rota não existe"})
 
         def _grava(self, metodo):
+            if not self._origem_ok():
+                return self._resp(403, {"erro": "origem não permitida"})
             if chave and self.headers.get("X-PK-Chave") != chave:
                 return self._resp(401, {"erro": "chave da ponte inválida"})
             usuario = self.headers.get("X-PK-Usuario", "?")

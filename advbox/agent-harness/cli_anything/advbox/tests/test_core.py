@@ -115,6 +115,8 @@ def test_ponte_grava_tarefa_e_registra(tmp_path):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{srv.server_address[1]}"
 
+    import urllib.error
+
     def chama(met, rota, corpo, chave="k"):
         req = urllib.request.Request(url + rota, data=json.dumps(corpo).encode(), method=met,
                                      headers={"Content-Type": "application/json", "X-PK-Usuario": "u1", "X-PK-Chave": chave})
@@ -126,6 +128,13 @@ def test_ponte_grava_tarefa_e_registra(tmp_path):
 
     import urllib.error
     assert chama("POST", "/tarefas", {"from": 1}, chave="x")[0] == 401
+    req = urllib.request.Request(url + "/tarefas", data=b"{}", method="POST",
+                                 headers={"Origin": "https://site-qualquer.com", "X-PK-Chave": "k"})
+    try:
+        urllib.request.urlopen(req)
+        assert False
+    except urllib.error.HTTPError as e:
+        assert e.code == 403
     assert chama("POST", "/tarefas", {"from": 1})[0] == 400
     cod, r = chama("POST", "/tarefas", {"from": 1, "tasks_id": 2, "lawsuits_id": 3, "start_date": "2026-12-23", "guests": [1], "lixo": 9})
     assert cod == 200 and r["advbox"] == {"id": 77}

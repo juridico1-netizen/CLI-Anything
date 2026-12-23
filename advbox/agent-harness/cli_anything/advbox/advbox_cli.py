@@ -354,7 +354,7 @@ def report_deadlines(days, user_id, csv_path):
 # ---------------- ponte para o Sistema PK ----------------
 @cli.command()
 @click.option("--porta", default=8765, help="Porta na rede do escritório")
-@click.option("--host", default="0.0.0.0", help="0.0.0.0 = rede do escritório; 127.0.0.1 = só este PC")
+@click.option("--host", default="127.0.0.1", help="127.0.0.1 = só este PC (padrão); 0.0.0.0 = rede do escritório (exige PONTE_CHAVE)")
 @click.option("--dados", "pasta_dados", type=click.Path(file_okay=False), help="Pasta dados do Sistema PK (grava ponte.js)")
 @click.option("--log", "log_path", default=str(Path.home() / "SistemaPK" / "gravacoes.log"), help="Registro das gravações")
 def serve(porta, host, pasta_dados, log_path):
@@ -363,6 +363,9 @@ def serve(porta, host, pasta_dados, log_path):
     cfg = load_config(_state["config"])
     FORMATO_DATA["v"] = cfg.get("DATA_FORMATO", "iso").lower()
     chave = cfg.get("PONTE_CHAVE", "")
+    if host not in ("127.0.0.1", "localhost") and not chave:
+        click.echo("Erro: para abrir a ponte na rede, defina PONTE_CHAVE no config.env.", err=True)
+        sys.exit(1)
     b = run(backend)
     Path(log_path).parent.mkdir(parents=True, exist_ok=True)
     url = f"http://{ip_local() if host == '0.0.0.0' else host}:{porta}"
